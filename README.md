@@ -42,5 +42,15 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Pestaña *Salud*: resumen del equipo, tarjetas por disco, atributos SMART / log NVMe
   - Pestaña *Espacio*: árbol de carpetas, tipos de archivo y treemap squarified
   - Treemap: doble clic entra en la carpeta, clic derecho sube, clic selecciona
-- [ ] **Fase 5** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
-- [ ] **Fase 6** – Historial en SQLite, tendencias y alertas
+- [ ] **Fase 5** – Correcciones y comprobaciones de hardware (XMP, canales de RAM, TRIM, enlace PCIe…)
+- [ ] **Fase 6** – Motor de diagnóstico y pestaña «Diagnóstico» con puntuación del equipo
+- [ ] **Fase 7** – Detector de Chromium/Electron incrustado (disco, RAM, versión, arranque)
+- [ ] **Fase 8** – Rendimiento oculto: arranque, runtimes duplicados, WHEA/BSOD, batería…
+- [ ] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT
+- [ ] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe
+- [ ] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
+- [ ] **Fase 12** – Historial en SQLite, tendencias y alertas
+- [ ] **Fase 13** – Servicio en segundo plano
+- [ ] **Fase 14** – Modo de acciones opcional y distribución (instalador, winget, CI)
+
+Detalle de cada fase en [docs/PLAN.md](docs/PLAN.md).
