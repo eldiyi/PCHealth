@@ -16,6 +16,7 @@ internal static class SensorsCommand
         var access = HardwareSensors.CheckAccess();
         Header("Sensores");
         WriteColored("  " + access.Explanation + "\n", access.FullAccess ? ConsoleColor.DarkGray : ConsoleColor.DarkYellow);
+        if (!access.PawnIoInstalled) Console.WriteLine($"  Descarga: {SensorAccess.PawnIoDownloadUrl}");
 
         using var sensors = HardwareSensors.Open();
         var history = new SensorHistory();

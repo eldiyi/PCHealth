@@ -60,7 +60,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Dictionary<string, SensorRow> _rows = [];
     private HardwareSensors? _sensors;
-    private bool _starting, _reading;
+    private bool _reading;
 
     public SensorsViewModel()
     {
@@ -84,11 +84,14 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _hasFans;
     [ObservableProperty] private bool _isRunning;
 
-    /// <summary>Arranca la lectura (abrir LibreHardwareMonitor tarda un par de segundos).</summary>
-    public async Task StartAsync()
+    private Task? _start;
+
+    /// <summary>Arranca la lectura (abrir LibreHardwareMonitor tarda unos segundos; con PawnIO, algo más).
+    /// Si ya se está arrancando, devuelve la misma tarea para poder esperarla.</summary>
+    public Task StartAsync() => _start ??= StartCoreAsync();
+
+    private async Task StartCoreAsync()
     {
-        if (_sensors is not null || _starting) return;
-        _starting = true;
         Status = "Detectando sensores…";
         try
         {
@@ -105,10 +108,6 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
         {
             // LibreHardwareMonitor toca mucho hardware distinto: cualquier fallo se muestra, sin cerrar la app.
             Status = $"No se pudieron leer los sensores: {ex.Message}";
-        }
-        finally
-        {
-            _starting = false;
         }
     }
 
@@ -143,7 +142,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     {
         var k = KeySensors.From(snap);
         Fill(CpuTemp, k.CpuTemp, TemperatureLevel(k.CpuTemp, ThermalAnalyzer.CpuCaution, ThermalAnalyzer.CpuBad),
-            k.CpuTemp is null ? (LimitedAccess ? "Necesita PawnIO y administrador" : "Sin sensor") : k.CpuTemp.Name);
+            k.CpuTemp is null ? (!LimitedAccess ? "Sin sensor" : NeedsPawnIo ? "Necesita PawnIO y administrador" : "Necesita administrador") : k.CpuTemp.Name);
         Fill(CpuLoad, k.CpuLoad, LoadLevel(k.CpuLoad),
             k.CpuClock is { } clock ? $"{clock.Value:F0} MHz" : snap.Readings.FirstOrDefault(r => r.DeviceKind == DeviceKind.Cpu)?.Device ?? "");
         Fill(GpuTemp, k.GpuTemp, TemperatureLevel(k.GpuTemp, ThermalAnalyzer.GpuCaution, ThermalAnalyzer.GpuBad),
@@ -202,9 +201,26 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     private static HealthLevel LoadLevel(SensorReading? r) => r is null ? HealthLevel.Unknown : HealthLevel.Good;
 
+    /// <summary>Última versión del instalador oficial (repositorio del autor de PawnIO en GitHub).</summary>
+    public string PawnIoDownloadUrl => SensorAccess.PawnIoDownloadUrl;
+
     [RelayCommand]
-    private static void OpenPawnIoSite() =>
-        Process.Start(new ProcessStartInfo("https://pawnio.eu/") { UseShellExecute = true });
+    private static void OpenPawnIoSite() => OpenUrl("https://pawnio.eu/");
+
+    [RelayCommand]
+    private void OpenPawnIoDownload() => OpenUrl(PawnIoDownloadUrl);
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Sin navegador predeterminado: el enlace se ve en la descripción emergente.
+        }
+    }
 
     public void Dispose()
     {

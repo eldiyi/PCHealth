@@ -602,15 +602,28 @@
                         Visibility="{Binding LimitedAccess, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                            <Button Style="{StaticResource FlatButton}" Padding="12,5" Margin="0,0,8,0" Content="Qué es PawnIO"
-                                    Command="{Binding OpenPawnIoSiteCommand}"
-                                    Visibility="{Binding NeedsPawnIo, Converter={StaticResource BoolToVis}}"/>
                             <Button Style="{StaticResource FlatButton}" Padding="12,5" Content="Reiniciar como administrador"
                                     Command="{Binding DataContext.RestartAsAdminCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         </StackPanel>
                         <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource WarnTextBrush}"
                                    FontSize="16" Margin="0,0,10,0" VerticalAlignment="Top"/>
-                        <TextBlock Text="{Binding AccessText}" TextWrapping="Wrap" Foreground="{DynamicResource WarnTextBrush}" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AccessText}" TextWrapping="Wrap" Foreground="{DynamicResource WarnTextBrush}"/>
+                            <TextBlock Margin="0,6,0,0" Visibility="{Binding NeedsPawnIo, Converter={StaticResource BoolToVis}}"
+                                       Foreground="{DynamicResource WarnTextBrush}">
+                                <Run Text="&#xE896;" FontFamily="{StaticResource IconFont}"/>
+                                <Hyperlink Command="{Binding OpenPawnIoDownloadCommand}" Foreground="{DynamicResource AccentBrush}"
+                                           ToolTip="{Binding PawnIoDownloadUrl}">
+                                    <Run Text="Descargar PawnIO (instalador oficial)" FontWeight="SemiBold"/>
+                                </Hyperlink>
+                                <Run Text="  ·  " />
+                                <Hyperlink Command="{Binding OpenPawnIoSiteCommand}" Foreground="{DynamicResource AccentBrush}"
+                                           ToolTip="https://pawnio.eu/">
+                                    <Run Text="pawnio.eu"/>
+                                </Hyperlink>
+                                <Run Text="  ·  tras instalarlo, abre PCHealth como administrador."/>
+                            </TextBlock>
+                        </StackPanel>
                     </DockPanel>
                 </Border>
 

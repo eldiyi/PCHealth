@@ -50,6 +50,9 @@ public sealed record SensorSnapshot(DateTime Time, IReadOnlyList<SensorReading> 
 /// </summary>
 public sealed record SensorAccess(bool IsAdmin, bool PawnIoInstalled, string? PawnIoVersion)
 {
+    /// <summary>Instalador oficial de PawnIO (última versión, en el GitHub de su autor).</summary>
+    public const string PawnIoDownloadUrl = "https://github.com/namazso/PawnIO.Setup/releases/latest";
+
     public bool FullAccess => IsAdmin && PawnIoInstalled;
 
     public string Explanation => (IsAdmin, PawnIoInstalled) switch
@@ -57,7 +60,7 @@ public sealed record SensorAccess(bool IsAdmin, bool PawnIoInstalled, string? Pa
         (true, true) => $"Lectura completa con el controlador PawnIO {PawnIoVersion}.",
         (false, true) => "PawnIO está instalado, pero hace falta abrir PCHealth como administrador para leer la CPU, los ventiladores y los voltajes.",
         (_, false) => "Sin el controlador PawnIO solo se ven la gráfica y la carga de la CPU. Para ver temperaturas de CPU, ventiladores y voltajes, " +
-                      "instala PawnIO (gratuito, firmado y de código abierto: pawnio.eu) y abre PCHealth como administrador. " +
+                      "instala PawnIO (gratuito, firmado y de código abierto) y abre PCHealth como administrador. " +
                       "PCHealth no instala controladores por su cuenta ni usa WinRing0, que los antivirus bloquean por ser inseguro.",
     };
 }
