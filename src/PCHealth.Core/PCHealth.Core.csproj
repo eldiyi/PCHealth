@@ -12,4 +12,8 @@
     <InternalsVisibleTo Include="PCHealth.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Apps\web-alternatives.json" LogicalName="PCHealth.Core.Apps.web-alternatives.json" />
+  </ItemGroup>
+
 </Project>

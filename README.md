@@ -23,6 +23,7 @@ dotnet run --project src/PCHealth.App                    # aplicación gráfica
 dotnet test                                              # tests
 dotnet run --project src/PCHealth.Cli                    # inventario + salud SMART + diagnóstico
 dotnet run --project src/PCHealth.Cli -- diagnostico     # solo el diagnóstico (añade --json para JSON)
+dotnet run --project src/PCHealth.Cli -- navegadores     # apps con su propia copia de Chromium (añade --json)
 dotnet run --project src/PCHealth.Cli -- espacio C:      # analizador de espacio
 ```
 
@@ -49,7 +50,10 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
 - [x] **Fase 6** – Motor de diagnóstico y pestaña «Diagnóstico» con puntuación del equipo
   - `IHealthCheck` + `DiagnosticRunner` (en paralelo, con tiempo límite y errores aislados); puntuación 0-100
   - Comprobaciones: salud SMART, espacio libre, configuración del almacenamiento, enlace PCIe y memoria
-- [ ] **Fase 7** – Detector de Chromium/Electron incrustado (disco, RAM, versión, arranque)
+- [x] **Fase 7** – Detector de Chromium/Electron incrustado (disco, RAM, versión, arranque)
+  - Electron, CEF, Qt WebEngine y NW.js en Archivos de programa, AppData, Steam, Epic y juegos de la Store
+  - Versión de Chromium y antigüedad estimada, procesos y RAM, arranque con Windows y alternativas web
+  - Pestaña «Navegadores escondidos» y comprobación en el diagnóstico; las versiones se cachean en `%LOCALAPPDATA%\PCHealth`
 - [ ] **Fase 8** – Rendimiento oculto: arranque, runtimes duplicados, WHEA/BSOD, batería…
 - [ ] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT
 - [ ] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe

@@ -11,6 +11,7 @@ Console.OutputEncoding = Encoding.UTF8;
 
 // Comandos:  pchealth [salud]                      → inventario + SMART + diagnóstico (por defecto)
 //            pchealth diagnostico [--json]         → solo el diagnóstico
+//            pchealth navegadores [--json]         → apps con su propia copia de Chromium
 //            pchealth espacio <ruta> [--top N] [--profundidad N]
 if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreCase))
     return await SpaceCommand.RunAsync(args[1..]);
@@ -19,9 +20,12 @@ if (args.Length > 0 && args[0] is var cmd &&
     (cmd.Equals("diagnostico", StringComparison.OrdinalIgnoreCase) || cmd.Equals("diagnóstico", StringComparison.OrdinalIgnoreCase)))
     return await DiagnosticsCommand.RunAsync(args[1..]);
 
+if (args.Length > 0 && args[0].Equals("navegadores", StringComparison.OrdinalIgnoreCase))
+    return ChromiumCommand.Run(args[1..]);
+
 if (args.Length > 0 && !args[0].Equals("salud", StringComparison.OrdinalIgnoreCase))
 {
-    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth espacio <ruta> [--top N] [--profundidad N]");
+    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth espacio <ruta> [--top N] [--profundidad N]");
     return 1;
 }
 

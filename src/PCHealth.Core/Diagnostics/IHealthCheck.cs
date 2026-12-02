@@ -17,6 +17,9 @@ public interface IHealthCheck
     /// <summary>Si es true y no somos administrador, el runner la omite en vez de ejecutarla.</summary>
     bool RequiresAdmin { get; }
 
+    /// <summary>Tiempo límite propio; null = el del runner.</summary>
+    TimeSpan? Timeout => null;
+
     Task<IReadOnlyList<Finding>> RunAsync(DiagnosticContext ctx, CancellationToken ct);
 }
 

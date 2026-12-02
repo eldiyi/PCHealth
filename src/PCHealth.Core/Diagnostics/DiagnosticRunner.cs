@@ -38,6 +38,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         new Checks.StorageConfigCheck(),
         new Checks.PcieLinkCheck(),
         new Checks.MemoryCheck(),
+        new Checks.EmbeddedChromiumCheck(),
     ];
 
     public static DiagnosticRunner CreateDefault() => new(DefaultChecks);
@@ -59,9 +60,10 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         if (check.RequiresAdmin && !ctx.IsAdmin)
             return Outcome(CheckStatus.Skipped, [], "Necesita permisos de administrador", TimeSpan.Zero);
 
+        var limit = check.Timeout ?? _timeout;
         var sw = Stopwatch.StartNew();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(_timeout);
+        timeout.CancelAfter(limit);
         try
         {
             // Task.Run: una comprobación síncrona y lenta no debe bloquear a las demás.
@@ -72,7 +74,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
             {
                 ct.ThrowIfCancellationRequested();
                 ObserveLater(work);
-                return Outcome(CheckStatus.TimedOut, [], $"Tardó más de {_timeout.TotalSeconds:F0} s", sw.Elapsed);
+                return Outcome(CheckStatus.TimedOut, [], $"Tardó más de {limit.TotalSeconds:F0} s", sw.Elapsed);
             }
 
             var findings = await work;
@@ -84,7 +86,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         }
         catch (OperationCanceledException)
         {
-            return Outcome(CheckStatus.TimedOut, [], $"Tardó más de {_timeout.TotalSeconds:F0} s", sw.Elapsed);
+            return Outcome(CheckStatus.TimedOut, [], $"Tardó más de {limit.TotalSeconds:F0} s", sw.Elapsed);
         }
         catch (Exception ex)
         {

@@ -10,10 +10,11 @@ namespace PCHealth.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>Índices de las pestañas, en el orden del XAML.</summary>
-    public const int DiagnosticsTab = 0, HealthTab = 1, SpaceTab = 2;
+    public const int DiagnosticsTab = 0, HealthTab = 1, ChromiumTab = 2, SpaceTab = 3;
 
     public DiagnosticsViewModel Diagnostics { get; } = new();
     public HealthViewModel Health { get; } = new();
+    public ChromiumAppsViewModel Chromium { get; } = new();
     public SpaceViewModel Space { get; } = new();
 
     [ObservableProperty] private int _selectedTab;
@@ -36,14 +37,31 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             // WMI y SMART pueden tardar un poco: fuera del hilo de la interfaz.
+            Chromium.BeginLoading();
             var ctx = await Task.Run(DiagnosticContext.Collect);
             Health.Load(ctx);
+
+            // El análisis de apps con Chromium lo comparten la comprobación y su pestaña.
+            var chromium = LoadChromiumAsync(ctx);
             var report = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
             Diagnostics.Load(report);
+            await chromium;
         }
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private async Task LoadChromiumAsync(DiagnosticContext ctx)
+    {
+        try
+        {
+            Chromium.Load(await ctx.GetChromiumScanAsync());
+        }
+        catch (Exception ex)
+        {
+            Chromium.ShowError(ex.Message);
         }
     }
 

@@ -95,7 +95,7 @@
                                                                         <Run Text="  "/>
                                                                         <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
                                                                     </TextBlock>
-                                                                    <TextBlock Text="{Binding Subject}" Foreground="{StaticResource MutedBrush}" FontSize="12"
+                                                                    <TextBlock Text="{Binding Subject}" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
                                                                                Visibility="{Binding HasSubject, Converter={StaticResource BoolToVis}}"/>
                                                                 </StackPanel>
                                                             </Expander.Header>
@@ -411,6 +411,196 @@
                         </Grid>
                     </Border>
                 </Grid>
+            </Grid>
+        </TabItem>
+
+        <!-- ============================ NAVEGADORES ESCONDIDOS ==================-->
+        <TabItem Header="Navegadores escondidos" DataContext="{Binding Chromium}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Cabecera -->
+                <Border Grid.Row="0" Style="{StaticResource Card}" Padding="20,14" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
+                                Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Volver a analizar"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="30"
+                                   Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Title}"/>
+                            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Muchas aplicaciones (Discord, Spotify, lanzadores de juegos…) están hechas con Electron o CEF y llevan dentro una copia entera del motor de Chrome. Cada copia ocupa cientos de MB, abre varios procesos y no se actualiza con tu navegador."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Cifras -->
+                <UniformGrid Grid.Row="1" Columns="4" Margin="-6,0,-6,12"
+                             Visibility="{Binding HasScan, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="EN DISCO" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding DiskText}" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding DiskDetail}" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="MEMORIA AHORA" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding RamText}" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding RamDetail}" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="DESACTUALIZADAS" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding OutdatedText}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding OutdatedBrush}"/>
+                            <TextBlock Text="{Binding OutdatedDetail}" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="ARRANQUE" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding AutostartText}" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding AutostartDetail}" Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <TextBlock Grid.Row="2" Text="{Binding StatusText}" Foreground="{StaticResource MutedBrush}" FontSize="15"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasScan}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding HasScan, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <!-- Lista de aplicaciones -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="0,6"
+                                Visibility="{Binding HasApps, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Grid.IsSharedSizeScope="True">
+                                <Grid Margin="20,6,16,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Age"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Disk"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Ram"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Auto"/>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Actions"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="APLICACIÓN" Style="{StaticResource Caption}"/>
+                                    <TextBlock Grid.Column="1" Text="MOTOR" Style="{StaticResource Caption}" MinWidth="150" Margin="12,0"/>
+                                    <TextBlock Grid.Column="2" Text="EN DISCO" Style="{StaticResource Caption}" MinWidth="80" Margin="12,0" TextAlignment="Right"/>
+                                    <TextBlock Grid.Column="3" Text="RAM AHORA" Style="{StaticResource Caption}" MinWidth="90" Margin="12,0" TextAlignment="Right"/>
+                                    <TextBlock Grid.Column="4" Text="ARRANQUE" Style="{StaticResource Caption}" MinWidth="80" Margin="12,0" TextAlignment="Center"/>
+                                    <TextBlock Grid.Column="5" MinWidth="36"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Apps}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:ChromiumAppRow}">
+                                            <Border BorderBrush="#EEF0F3" BorderThickness="0,1,0,0" Padding="0,9">
+                                                <Grid Margin="0,0,16,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="4"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Age"/>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Disk"/>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Ram"/>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Auto"/>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Actions"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="{Binding AgeBrush}" CornerRadius="0,2,2,0"/>
+                                                    <StackPanel Grid.Column="1" Margin="16,0,0,0" ToolTip="{Binding FoldersTooltip}">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"/>
+                                                        <TextBlock Text="{Binding EngineText}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                                                        <TextBlock FontSize="12" Margin="0,2,0,0"
+                                                                   Visibility="{Binding HasAlternative, Converter={StaticResource BoolToVis}}">
+                                                            <Run Text="Tiene versión web:" Foreground="{StaticResource MutedBrush}"/>
+                                                            <Hyperlink Command="{Binding DataContext.OpenAlternativeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                       CommandParameter="{Binding}" Foreground="{StaticResource AccentBrush}">
+                                                                <Run Text="{Binding Alternative.Name, Mode=OneWay}"/>
+                                                            </Hyperlink>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Margin="12,0" MinWidth="150" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding AgeText}" Foreground="{Binding AgeBrush}" FontWeight="SemiBold"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="3" Margin="12,0" MinWidth="80" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding SizeText}" TextAlignment="Right"/>
+                                                        <TextBlock Text="{Binding CopiesText}" TextAlignment="Right" FontSize="11"
+                                                                   Foreground="{StaticResource MutedBrush}"
+                                                                   Visibility="{Binding HasCopies, Converter={StaticResource BoolToVis}}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="4" Margin="12,0" MinWidth="90" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding RamText}" TextAlignment="Right"/>
+                                                        <TextBlock Text="{Binding ProcessesText}" TextAlignment="Right" FontSize="11"
+                                                                   Foreground="{StaticResource MutedBrush}"/>
+                                                    </StackPanel>
+                                                    <Grid Grid.Column="5" Margin="12,0" MinWidth="80" VerticalAlignment="Center">
+                                                        <Border Background="#FFF6E0" BorderBrush="#F1D48A" BorderThickness="1" CornerRadius="10"
+                                                                Padding="8,1" HorizontalAlignment="Center"
+                                                                Visibility="{Binding Autostart, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="Al iniciar" FontSize="11" Foreground="#7A5600"/>
+                                                        </Border>
+                                                    </Grid>
+                                                    <Button Grid.Column="6" Style="{StaticResource FlatButton}" Padding="8,4" MinWidth="36"
+                                                            VerticalAlignment="Center" ToolTip="Abrir la carpeta"
+                                                            Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets"/>
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- WebView2 -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12"
+                                Visibility="{Binding HasWebView2, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Usan el motor compartido de Windows (WebView2)" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,8"
+                                           Text="Estas aplicaciones no llevan copia propia: usan la misma de Edge, que se actualiza con Windows. Solo cuenta lo que ocupan en memoria ahora mismo."/>
+                                <ItemsControl ItemsSource="{Binding WebView2}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:WebView2Row}">
+                                            <DockPanel Margin="0,3">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding RamText}" MinWidth="90" TextAlignment="Right"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ProcessesText}" Foreground="{StaticResource MutedBrush}"
+                                                           MinWidth="90" TextAlignment="Right"/>
+                                                <TextBlock Text="{Binding Name}"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{Binding BrowsersText}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="4,0,4,4"/>
+                        <TextBlock Text="{Binding FooterText}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="4,0,4,8"/>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </TabItem>
 

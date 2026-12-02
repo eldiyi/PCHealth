@@ -1,3 +1,4 @@
+using PCHealth.Core.Apps;
 using PCHealth.Core.Inventory;
 using PCHealth.Core.Models;
 using PCHealth.Core.Smart;
@@ -29,4 +30,20 @@ public sealed record DiagnosticContext(
     }
 
     public SmartReport? SmartFor(int diskNumber) => Smart.GetValueOrDefault(diskNumber);
+
+    /// <summary>Cómo se analizan las apps con Chromium (se puede sustituir en las pruebas).</summary>
+    public Func<ChromiumScan> ChromiumScanner { get; init; } = () => Apps.ChromiumScanner.Scan();
+
+    private readonly object _chromiumGate = new();
+    private Task<ChromiumScan>? _chromium;
+
+    /// <summary>
+    /// El análisis de apps con Chromium recorre el disco, así que no va en <see cref="Collect"/>:
+    /// se lanza la primera vez que alguien lo pide y la comprobación y la interfaz comparten el resultado.
+    /// </summary>
+    public Task<ChromiumScan> GetChromiumScanAsync()
+    {
+        lock (_chromiumGate)
+            return _chromium ??= Task.Run(ChromiumScanner);
+    }
 }

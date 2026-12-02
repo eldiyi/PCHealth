@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         _vm.SelectedTab = tab?.ToLowerInvariant() switch
         {
             "salud" => MainViewModel.HealthTab,
+            "navegadores" => MainViewModel.ChromiumTab,
             "espacio" => MainViewModel.SpaceTab,
             _ => MainViewModel.DiagnosticsTab,
         };

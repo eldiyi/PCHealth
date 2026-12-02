@@ -1,0 +1,21 @@
+[
+  { "match": ["discord"], "name": "Discord en el navegador", "url": "https://discord.com/app", "note": "Mismas funciones salvo el overlay de juegos y algunos atajos globales." },
+  { "match": ["spotify"], "name": "Spotify Web Player", "url": "https://open.spotify.com", "note": "Sin descargas sin conexión." },
+  { "match": ["slack"], "name": "Slack en el navegador", "url": "https://app.slack.com/client", "note": null },
+  { "match": ["microsoft teams (work or school)", "teams classic"], "name": "Teams en el navegador", "url": "https://teams.microsoft.com", "note": null },
+  { "match": ["whatsapp"], "name": "WhatsApp Web", "url": "https://web.whatsapp.com", "note": null },
+  { "match": ["notion"], "name": "Notion en el navegador", "url": "https://www.notion.so", "note": null },
+  { "match": ["figma"], "name": "Figma en el navegador", "url": "https://www.figma.com", "note": "Las fuentes locales necesitan el agente de Figma." },
+  { "match": ["trello"], "name": "Trello en el navegador", "url": "https://trello.com", "note": null },
+  { "match": ["messenger"], "name": "Messenger en el navegador", "url": "https://www.messenger.com", "note": null },
+  { "match": ["skype"], "name": "Skype en el navegador", "url": "https://web.skype.com", "note": null },
+  { "match": ["zoom"], "name": "Zoom en el navegador", "url": "https://app.zoom.us/wc", "note": "Algunas funciones de reunión son limitadas." },
+  { "match": ["postman"], "name": "Postman en el navegador", "url": "https://web.postman.co", "note": "Para peticiones a localhost necesita el agente de Postman." },
+  { "match": ["todoist"], "name": "Todoist en el navegador", "url": "https://app.todoist.com", "note": null },
+  { "match": ["twitch"], "name": "Twitch en el navegador", "url": "https://www.twitch.tv", "note": null },
+  { "match": ["visual studio code", "vs code"], "name": "vscode.dev", "url": "https://vscode.dev", "note": "Válido para editar; sin terminal ni la mayoría de extensiones." },
+  { "match": ["curseforge"], "name": "CurseForge web", "url": "https://www.curseforge.com", "note": "Solo para buscar y descargar mods a mano; la app los instala sola." },
+  { "match": ["antidote"], "name": "Antidote Web", "url": "https://antidote.app", "note": null },
+  { "match": ["signal"], "name": "", "url": "", "note": null },
+  { "match": ["obsidian"], "name": "", "url": "", "note": null }
+]
