@@ -9,8 +9,8 @@
     <SolidColorBrush x:Key="MutedBrush" Color="#6B7280"/> <!-- Texto secundario -->
     <SolidColorBrush x:Key="AccentBrush" Color="#2F6FEB"/> <!-- Acento (enlaces, botón principal) -->
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8F0FE"/> <!-- Fondo de lo seleccionado -->
-    <SolidColorBrush x:Key="HeaderBrush" Color="#1F2430"/> <!-- Barra superior -->
-    <SolidColorBrush x:Key="HeaderTextBrush" Color="#9AA3B2"/> <!-- Pestañas no seleccionadas -->
+    <SolidColorBrush x:Key="HeaderBrush" Color="#FFFFFF"/> <!-- Barra superior -->
+    <SolidColorBrush x:Key="HeaderTextBrush" Color="#5F6672"/> <!-- Pestañas no seleccionadas -->
     <SolidColorBrush x:Key="HoverBrush" Color="#EEF1F5"/> <!-- Fondo al pasar el ratón -->
     <SolidColorBrush x:Key="TrackBrush" Color="#E9ECF1"/> <!-- Fondo de barras y anillos -->
     <SolidColorBrush x:Key="WarnBgBrush" Color="#FFF6E0"/> <!-- Avisos: fondo -->
@@ -19,4 +19,10 @@
     <SolidColorBrush x:Key="TreemapBgBrush" Color="#7F8C9A"/> <!-- Fondo del mapa -->
     <SolidColorBrush x:Key="SkeletonBrush" Color="#E9ECF1"/> <!-- Tarjetas de carga -->
     <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF"/> <!-- Cajas de texto y desplegables -->
+    <SolidColorBrush x:Key="HeaderSelectedBrush" Color="#1F2430"/> <!-- Pestaña seleccionada y logotipo -->
+    <SolidColorBrush x:Key="HeaderLineBrush" Color="#E3E6EB"/> <!-- Línea bajo la barra superior -->
+    <SolidColorBrush x:Key="AccentFillBrush" Color="#2F6FEB"/> <!-- Relleno del botón principal (texto blanco) -->
+    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#0A000000"/> <!-- Capa al pasar el ratón por un botón -->
+    <SolidColorBrush x:Key="PressedOverlayBrush" Color="#14000000"/> <!-- Capa al pulsar un botón -->
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#F6F7F9"/> <!-- Fila de tabla bajo el ratón -->
 </ResourceDictionary>

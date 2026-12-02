@@ -19,4 +19,10 @@
     <SolidColorBrush x:Key="TreemapBgBrush" Color="#3A3F48"/> <!-- Fondo del mapa -->
     <SolidColorBrush x:Key="SkeletonBrush" Color="#30343B"/> <!-- Tarjetas de carga -->
     <SolidColorBrush x:Key="InputBrush" Color="#1F2227"/> <!-- Cajas de texto y desplegables -->
+    <SolidColorBrush x:Key="HeaderSelectedBrush" Color="#FFFFFF"/> <!-- Pestaña seleccionada y logotipo -->
+    <SolidColorBrush x:Key="HeaderLineBrush" Color="#23262C"/> <!-- Línea bajo la barra superior -->
+    <SolidColorBrush x:Key="AccentFillBrush" Color="#2F6FEB"/> <!-- Relleno del botón principal (texto blanco) -->
+    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#14FFFFFF"/> <!-- Capa al pasar el ratón por un botón -->
+    <SolidColorBrush x:Key="PressedOverlayBrush" Color="#0A000000"/> <!-- Capa al pulsar un botón -->
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#2B2F36"/> <!-- Fila de tabla bajo el ratón -->
 </ResourceDictionary>

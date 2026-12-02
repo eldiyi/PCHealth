@@ -149,8 +149,10 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
             k.GpuHotSpot is { } hs ? $"Punto caliente: {hs.Value:F0} °C" : k.GpuTemp?.Device ?? "Sin sensor");
         Fill(GpuLoad, k.GpuLoad, LoadLevel(k.GpuLoad), k.GpuLoad?.Device ?? "Sin sensor");
 
-        // Primero lo que más se mira (temperaturas, ventiladores); la carga de cada núcleo, al final.
-        foreach (var r in snap.Readings.OrderBy(r => r.DeviceKind).ThenBy(r => r.Kind).ThenBy(r => r.Name.StartsWith("CPU Core #", StringComparison.Ordinal)))
+        // Primero lo que más se mira (temperaturas, ventiladores, voltajes); la carga de cada núcleo,
+        // que son muchas filas, al final de toda la tabla.
+        foreach (var r in snap.Readings.OrderBy(r => r.Name.StartsWith("CPU Core #", StringComparison.Ordinal) && r.Kind == SensorKind.Load)
+                     .ThenBy(r => r.DeviceKind).ThenBy(r => r.Kind))
         {
             if (!_rows.TryGetValue(r.Id, out var row))
             {

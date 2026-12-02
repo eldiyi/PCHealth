@@ -16,7 +16,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="14"/>
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
@@ -34,7 +34,8 @@
             <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
 
-        <!-- Botones planos -->
+        <!-- Botones: una capa semitransparente encima marca el paso del ratón y la pulsación,
+             así sirve igual para el botón normal y el principal en los dos temas. -->
         <Style x:Key="FlatButton" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -44,17 +45,24 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                                CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Grid>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6"/>
+                            <Border x:Name="Ov" CornerRadius="6" Background="{DynamicResource HoverOverlayBrush}" Opacity="0"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                                <Setter TargetName="Ov" Property="Opacity" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Ov" Property="Background" Value="{DynamicResource PressedOverlayBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.4"/>
+                                <Setter Property="Opacity" Value="0.45"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -62,24 +70,28 @@
             </Setter>
         </Style>
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillBrush}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
-        <!-- Pestañas principales en una barra oscura -->
+        <!-- Pestañas principales: icono + texto; la seleccionada lleva una barra redondeada debajo. -->
         <Style x:Key="MainTabs" TargetType="TabControl">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <DockPanel Background="{DynamicResource BgBrush}">
-                            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="20,0">
+                            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="20,0"
+                                    BorderBrush="{DynamicResource HeaderLineBrush}" BorderThickness="0,0,0,1">
                                 <DockPanel>
-                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,32,0" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource IconFont}" FontSize="18"
-                                                   Foreground="#5B9BFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                        <TextBlock Text="PCHealth" Foreground="White" FontSize="18" FontWeight="SemiBold"/>
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
+                                        <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource AccentFillBrush}" Margin="0,0,10,0">
+                                            <TextBlock Text="&#xE95E;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="White"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="PCHealth" Foreground="{DynamicResource HeaderSelectedBrush}" FontSize="17"
+                                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TabPanel IsItemsHost="True"/>
                                 </DockPanel>
@@ -90,23 +102,37 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- El icono de cada pestaña va en su Tag (un carácter de Segoe Fluent Icons). -->
         <Style TargetType="TabItem">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Padding="18,14,18,11" Background="Transparent"
-                                BorderThickness="0,0,0,3" BorderBrush="Transparent">
-                            <ContentPresenter x:Name="Cp" ContentSource="Header"
-                                              TextElement.Foreground="{DynamicResource HeaderTextBrush}" TextElement.FontSize="14"/>
-                        </Border>
+                        <Grid Background="Transparent">
+                            <Border x:Name="Hover" Margin="2,8,2,8" CornerRadius="6" Background="Transparent"/>
+                            <StackPanel x:Name="Cp" Orientation="Horizontal" Margin="14,15,14,15"
+                                        TextElement.Foreground="{DynamicResource HeaderTextBrush}" TextElement.FontSize="13.5">
+                                <TextBlock x:Name="Icon" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontFamily="{StaticResource IconFont}" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Border x:Name="Bar" Height="3" CornerRadius="1.5" Margin="14,0" VerticalAlignment="Bottom"
+                                    Background="{DynamicResource AccentBrush}" Visibility="Hidden"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#5B9BFF"/>
-                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="White"/>
+                            <Trigger Property="Tag" Value="{x:Null}">
+                                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="White"/>
+                                <Setter TargetName="Hover" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{DynamicResource HeaderSelectedBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Hover" Property="Background" Value="Transparent"/>
+                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{DynamicResource HeaderSelectedBrush}"/>
+                                <Setter TargetName="Cp" Property="TextElement.FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -187,6 +213,18 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="RowHeaderWidth" Value="0"/>
             <Setter Property="SelectionMode" Value="Single"/>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource RowHoverBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
         <Style TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="Transparent"/>

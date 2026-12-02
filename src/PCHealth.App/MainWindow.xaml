@@ -10,12 +10,38 @@
         Title="PCHealth" Width="1400" Height="900" MinWidth="1000" MinHeight="650"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
-        FontFamily="Segoe UI" FontSize="13">
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
+
+    <Window.Resources>
+        <!-- Filas compactas en las listas de Espacio (las de Fluent son muy altas para tablas de datos). -->
+        <Style x:Key="CompactRow" TargetType="ListViewItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="0,5" Margin="0,1">
+                            <GridViewRowPresenter Columns="{TemplateBinding GridView.ColumnCollection}"
+                                                  Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
 
     <TabControl Style="{StaticResource MainTabs}" SelectedIndex="{Binding SelectedTab}">
 
         <!-- ========================== RESUMEN ========================== -->
-        <TabItem Header="Resumen">
+        <TabItem Tag="&#xE80F;" Header="Resumen">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <!-- Puntuación y exportar -->
@@ -146,7 +172,7 @@
         </TabItem>
 
         <!-- ========================== DIAGNÓSTICO ========================== -->
-        <TabItem Header="Diagnóstico" DataContext="{Binding Diagnostics}">
+        <TabItem Tag="&#xE9D9;" Header="Diagnóstico" DataContext="{Binding Diagnostics}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -185,7 +211,7 @@
                 </Border>
 
                 <!-- Comprobaciones omitidas por falta de permisos -->
-                <Border Grid.Row="1" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="8"
+                <Border Grid.Row="1" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="10"
                         Padding="14,8" Margin="0,0,0,12"
                         Visibility="{Binding HasSkipped, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
@@ -281,7 +307,7 @@
         </TabItem>
 
         <!-- ============================ SALUD ============================ -->
-        <TabItem Header="Salud del hardware" DataContext="{Binding Health}">
+        <TabItem Tag="&#xEDA2;" Header="Salud del hardware" DataContext="{Binding Health}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -319,7 +345,7 @@
                 </UniformGrid>
 
                 <!-- Aviso de permisos -->
-                <Border Grid.Row="1" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="8"
+                <Border Grid.Row="1" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="10"
                         Padding="14,8" Margin="0,0,0,12"
                         Visibility="{Binding ShowAdminBanner, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
@@ -355,16 +381,16 @@
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
                                             <Border x:Name="Bd" Background="{DynamicResource CardBrush}" TextElement.Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
-                                                    BorderThickness="1" CornerRadius="8" Margin="0,0,10,0">
+                                                    BorderThickness="1" CornerRadius="10" Margin="0,0,10,0">
                                                 <ContentPresenter/>
                                             </Border>
                                             <ControlTemplate.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                                    <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
-                                                </Trigger>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -376,10 +402,10 @@
                             <DataTemplate DataType="{x:Type vm:DiskCardViewModel}">
                                 <Grid Width="230">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="6"/>
+                                        <ColumnDefinition Width="4"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Background="{Binding HealthBrush}" CornerRadius="6,0,0,6"/>
+                                    <Border Background="{Binding HealthBrush}" CornerRadius="9,0,0,9"/>
                                     <StackPanel Grid.Column="1" Margin="12,9">
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Temperature}"
@@ -420,24 +446,24 @@
                                     <ColumnDefinition Width="10"/>
                                     <ColumnDefinition Width="110"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Background="{Binding HealthBrush}" CornerRadius="8" Padding="14,12">
+                                <Border Style="{StaticResource Card}" Padding="14,12">
                                     <DockPanel>
                                         <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,14,0" ToolTip="Vida restante estimada">
-                                            <controls:RingGauge Value="{Binding LifePercent}" Thickness="7" Stroke="White" Track="#40FFFFFF"/>
-                                            <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="White"
+                                            <controls:RingGauge Value="{Binding LifePercent}" Thickness="7" Stroke="{Binding HealthBrush}" Track="{DynamicResource TrackBrush}"/>
+                                            <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{Binding HealthBrush}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Grid>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="ESTADO DE SALUD" Foreground="#DDFFFFFF" FontSize="11" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding HealthLabel}" Foreground="White" FontSize="24" FontWeight="Bold"/>
-                                            <TextBlock Text="{Binding HealthPercent}" Foreground="White" FontSize="14"/>
+                                            <TextBlock Text="ESTADO DE SALUD" Style="{StaticResource Caption}" Margin="0"/>
+                                            <TextBlock Text="{Binding HealthLabel}" Foreground="{Binding HealthBrush}" FontSize="24" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding HealthPercent}" Foreground="{DynamicResource MutedBrush}" FontSize="13"/>
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>
-                                <Border Grid.Column="2" Background="{Binding TemperatureBrush}" CornerRadius="8" Padding="12">
+                                <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12">
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="TEMPERATURA" Foreground="#DDFFFFFF" FontSize="10" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Temperature}" Foreground="White" FontSize="22" FontWeight="Bold"/>
+                                        <TextBlock Text="TEMPERATURA" Style="{StaticResource Caption}" Margin="0"/>
+                                        <TextBlock Text="{Binding Temperature}" Foreground="{Binding TemperatureBrush}" FontSize="22" FontWeight="Bold"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -586,7 +612,7 @@
         </TabItem>
 
         <!-- ========================== SENSORES ========================== -->
-        <TabItem Header="Sensores" DataContext="{Binding Sensors}">
+        <TabItem Tag="&#xE9CA;" Header="Sensores" DataContext="{Binding Sensors}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -598,7 +624,7 @@
 
                 <!-- Qué se puede leer y por qué -->
                 <Border Grid.Row="0" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1"
-                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12"
+                        CornerRadius="10" Padding="14,10" Margin="0,0,0,12"
                         Visibility="{Binding LimitedAccess, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
@@ -701,7 +727,7 @@
         </TabItem>
 
         <!-- ============================ NAVEGADORES ESCONDIDOS ==================-->
-        <TabItem Header="Navegadores escondidos" DataContext="{Binding Chromium}">
+        <TabItem Tag="&#xE774;" Header="Navegadores escondidos" DataContext="{Binding Chromium}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -891,7 +917,7 @@
         </TabItem>
 
         <!-- ============================ ESPACIO ============================ -->
-        <TabItem Header="Espacio en disco" DataContext="{Binding Space}">
+        <TabItem Tag="&#xE8B7;" Header="Espacio en disco" DataContext="{Binding Space}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -973,7 +999,7 @@
                     <Border Grid.Column="2" Style="{StaticResource Card}" Padding="6">
                         <TabControl x:Name="SpaceTools" Style="{StaticResource SubTabs}">
                             <TabItem Header="Tipos de archivo">
-                                <ListView ItemsSource="{Binding Extensions}" BorderThickness="0">
+                                <ListView ItemsSource="{Binding Extensions}" BorderThickness="0" ItemContainerStyle="{StaticResource CompactRow}">
                                 <ListView.View>
                                     <GridView>
                                         <GridViewColumn Width="34">
@@ -1003,7 +1029,7 @@
                                     </StackPanel>
                                     <TextBlock DockPanel.Dock="Top" Text="{Binding FilesSummary}" Foreground="{DynamicResource MutedBrush}"
                                                Margin="6,0,6,6" TextTrimming="CharacterEllipsis"/>
-                                    <ListView x:Name="FilesList" ItemsSource="{Binding FilteredFiles}" BorderThickness="0"
+                                    <ListView x:Name="FilesList" ItemsSource="{Binding FilteredFiles}" BorderThickness="0" ItemContainerStyle="{StaticResource CompactRow}"
                                               SelectionChanged="FileList_SelectionChanged">
                                         <ListView.View>
                                             <GridView>
@@ -1116,7 +1142,7 @@
                         <DataTemplate DataType="{x:Type vm:ExtensionRow}">
                             <StackPanel Orientation="Horizontal" Margin="0,2,14,2" ToolTip="{Binding SizeText}">
                                 <Border Width="11" Height="11" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                <TextBlock Text="{Binding Extension}" FontSize="12"/>
+                                <TextBlock Text="{Binding Extension}" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
                                 <TextBlock Text="{Binding Percent, StringFormat=' {0:F0} %'}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
                             </StackPanel>
                         </DataTemplate>
