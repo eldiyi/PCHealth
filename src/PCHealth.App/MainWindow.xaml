@@ -1,0 +1,424 @@
+﻿<Window x:Class="PCHealth.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:PCHealth.App.ViewModels"
+        xmlns:controls="clr-namespace:PCHealth.App.Controls"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="PCHealth" Width="1400" Height="900" MinWidth="1000" MinHeight="650"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="13">
+
+    <TabControl Style="{StaticResource MainTabs}" SelectedIndex="{Binding SelectedTab}">
+
+        <!-- ============================ SALUD ============================ -->
+        <TabItem Header="Salud del hardware" DataContext="{Binding Health}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Resumen del sistema -->
+                <UniformGrid Grid.Row="0" Columns="4" Margin="-6,0,-6,12">
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="EQUIPO" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding SystemText}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="PROCESADOR" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding CpuText}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="MEMORIA" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding MemoryText}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="GRÁFICOS" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding GpuText}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Aviso de permisos -->
+                <Border Grid.Row="1" Background="#FFF6E0" BorderBrush="#F1D48A" BorderThickness="1" CornerRadius="8"
+                        Padding="14,8" Margin="0,0,0,12"
+                        Visibility="{Binding ShowAdminBanner, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="12,5"
+                                Content="Reiniciar como administrador" Command="{Binding RestartAsAdminCommand}"/>
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#7A5600"
+                                   Text="Sin permisos de administrador no se pueden leer los atributos SMART de los discos SATA."/>
+                    </DockPanel>
+                </Border>
+
+                <!-- Selector de discos -->
+                <DockPanel Grid.Row="2" Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
+                            Command="{Binding RefreshCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Actualizar"/>
+                        </StackPanel>
+                    </Button>
+                    <ListBox ItemsSource="{Binding Disks}" SelectedItem="{Binding SelectedDisk}"
+                             BorderThickness="0" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" Background="White" BorderBrush="{StaticResource LineBrush}"
+                                                    BorderThickness="1" CornerRadius="8" Margin="0,0,10,0">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                    <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:DiskCardViewModel}">
+                                <Grid Width="230">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="6"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="{Binding HealthBrush}" CornerRadius="6,0,0,6"/>
+                                    <StackPanel Grid.Column="1" Margin="12,9">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Temperature}"
+                                                       Foreground="{Binding TemperatureBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock FontWeight="SemiBold" Foreground="{Binding HealthBrush}">
+                                                <Run Text="{Binding HealthLabel, Mode=OneWay}"/>
+                                                <Run Text="{Binding HealthPercent, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Model}" FontWeight="SemiBold" Margin="0,4,0,0"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="12">
+                                            <Run Text="{Binding Letters, Mode=OneWay}"/>
+                                            <Run Text=" · "/>
+                                            <Run Text="{Binding Kind, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
+                <!-- Detalle del disco seleccionado -->
+                <Grid Grid.Row="3" DataContext="{Binding SelectedDisk}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="340"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <!-- Estado y temperatura -->
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="110"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Background="{Binding HealthBrush}" CornerRadius="8" Padding="16,12">
+                                    <StackPanel>
+                                        <TextBlock Text="ESTADO DE SALUD" Foreground="#DDFFFFFF" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding HealthLabel}" Foreground="White" FontSize="26" FontWeight="Bold"/>
+                                        <TextBlock Text="{Binding HealthPercent}" Foreground="White" FontSize="15"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{Binding TemperatureBrush}" CornerRadius="8" Padding="12">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="TEMPERATURA" Foreground="#DDFFFFFF" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Temperature}" Foreground="White" FontSize="22" FontWeight="Bold"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Motivos del veredicto -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12" BorderBrush="{Binding HealthBrush}"
+                                    Visibility="{Binding HasReasons, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding Reasons}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+
+                            <!-- Ficha técnica -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Model}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
+                                    <ItemsControl ItemsSource="{Binding Details}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:InfoRow}">
+                                                <DockPanel Margin="0,3">
+                                                    <TextBlock Text="{Binding Label}" Width="120" Foreground="{StaticResource MutedBrush}"/>
+                                                    <TextBlock Text="{Binding Value}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding SmartError}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                               Foreground="{StaticResource MutedBrush}" FontSize="12"
+                                               Visibility="{Binding HasSmartError, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Volúmenes -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Volúmenes" Style="{StaticResource SectionTitle}"/>
+                                    <ItemsControl ItemsSource="{Binding Volumes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:VolumeRow}">
+                                                <StackPanel Margin="0,0,0,10">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
+                                                                   Text="{Binding UsedPercent, StringFormat={}{0:F0} % usado}"/>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                    </DockPanel>
+                                                    <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="8"
+                                                                 Margin="0,4" Foreground="{Binding BarBrush}" Background="#E9ECF1"
+                                                                 BorderThickness="0"/>
+                                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Atributos SMART (SATA) o log de salud (NVMe) -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <Grid>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380"
+                                        Visibility="{Binding NoSmartData, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="36"
+                                           Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Sin datos SMART" Style="{StaticResource SectionTitle}"
+                                           HorizontalAlignment="Center" Margin="0,10,0,6"/>
+                                <TextBlock Text="{Binding SmartError}" TextWrapping="Wrap" TextAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+                            <DockPanel Visibility="{Binding HasAttributes, Converter={StaticResource BoolToVis}}">
+                                <TextBlock DockPanel.Dock="Top" Text="Atributos SMART" Style="{StaticResource SectionTitle}"/>
+                                <DataGrid ItemsSource="{Binding Attributes}">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow">
+                                            <Setter Property="Background" Value="{Binding RowBrush}"/>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="44"/>
+                                        <DataGridTextColumn Header="ATRIBUTO" Binding="{Binding Name}" Width="*"/>
+                                        <DataGridTextColumn Header="ACTUAL" Binding="{Binding Current}" Width="70"/>
+                                        <DataGridTextColumn Header="PEOR" Binding="{Binding Worst}" Width="60"/>
+                                        <DataGridTextColumn Header="UMBRAL" Binding="{Binding Threshold}" Width="70"/>
+                                        <DataGridTextColumn Header="VALOR BRUTO" Binding="{Binding Raw}" Width="170"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+
+                            <StackPanel Visibility="{Binding HasNvme, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Información de salud NVMe" Style="{StaticResource SectionTitle}"/>
+                                <ItemsControl ItemsSource="{Binding NvmeRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:InfoRow}">
+                                            <Border BorderBrush="#EEF0F3" BorderThickness="0,0,0,1" Padding="0,7">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </TabItem>
+
+        <!-- ============================ ESPACIO ============================ -->
+        <TabItem Header="Espacio en disco" DataContext="{Binding Space}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="2*"/>
+                    <RowDefinition Height="8"/>
+                    <RowDefinition Height="3*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Barra de herramientas -->
+                <Border Grid.Row="0" Style="{StaticResource Card}" Padding="10" Margin="0,0,0,12">
+                    <DockPanel>
+                        <ComboBox DockPanel.Dock="Left" Width="260" ItemsSource="{Binding Drives}"
+                                  SelectedItem="{Binding SelectedDrive}" DisplayMemberPath="Display"
+                                  VerticalContentAlignment="Center" Padding="8,6"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="8,0,0,0"
+                                Content="Detener" Command="{Binding CancelCommand}"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"
+                                Content="Analizar" Command="{Binding ScanCommand}"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="8,0,0,0"
+                                Content="Carpeta…" Command="{Binding BrowseCommand}"/>
+                        <TextBox Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0"
+                                 VerticalContentAlignment="Center" Padding="8,5" BorderBrush="{StaticResource LineBrush}"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- Árbol + tipos de archivo -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="2*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Card}" Padding="6">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="8,4,8,8">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryText}" Foreground="{StaticResource MutedBrush}"/>
+                                <TextBlock Text="Carpetas" FontWeight="SemiBold" FontSize="14"/>
+                            </DockPanel>
+                            <TreeView x:Name="FolderTree" ItemsSource="{Binding TreeRoots}" BorderThickness="0"
+                                      SelectedItemChanged="FolderTree_SelectedItemChanged"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem">
+                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                        <Setter Property="Padding" Value="2,2"/>
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate DataType="{x:Type vm:FolderItemViewModel}" ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Grid Width="70" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <Border Background="#E9ECF1" CornerRadius="2"/>
+                                                <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100"
+                                                             Background="Transparent" BorderThickness="0" Foreground="#5B8DEF"/>
+                                            </Grid>
+                                            <TextBlock Text="{Binding SizeText}" Width="72" TextAlignment="Right" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding PercentText}" Width="52" TextAlignment="Right"
+                                                       Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0"/>
+                                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0"
+                                                       VerticalAlignment="Center" Foreground="{Binding IconBrush}"/>
+                                            <TextBlock Text="{Binding Name}"/>
+                                        </StackPanel>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="6">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Tipos de archivo" FontWeight="SemiBold" FontSize="14" Margin="8,4,8,8"/>
+                            <ListView ItemsSource="{Binding Extensions}" BorderThickness="0">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Width="34">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Brush}"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Header="Extensión" Width="120" DisplayMemberBinding="{Binding Extension}"/>
+                                        <GridViewColumn Header="Tamaño" Width="80" DisplayMemberBinding="{Binding SizeText}"/>
+                                        <GridViewColumn Header="%" Width="56" DisplayMemberBinding="{Binding Percent, StringFormat={}{0:F1}}"/>
+                                        <GridViewColumn Header="Archivos" Width="80" DisplayMemberBinding="{Binding CountText}"/>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS"/>
+
+                <!-- Treemap -->
+                <Border Grid.Row="3" Background="#2A2F3A" CornerRadius="8" Padding="2" ClipToBounds="True">
+                    <Grid>
+                        <controls:TreemapControl x:Name="Treemap"
+                                                 Root="{Binding TreemapRoot}"
+                                                 ColorMap="{Binding ExtensionColors}"
+                                                 HoveredNode="{Binding HoveredNode}"
+                                                 SelectedNode="{Binding SelectedNode}"
+                                                 ZoomInRequested="Treemap_ZoomInRequested"
+                                                 ZoomOutRequested="Treemap_ZoomOutRequested"/>
+                        <TextBlock Text="El mapa aparecerá aquí al terminar el análisis." Foreground="#9AA3B2"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding TreemapRoot}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+
+                <!-- Barra de estado -->
+                <DockPanel Grid.Row="4" Margin="0,10,0,0">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,10,0"
+                            Command="{Binding ZoomOutCommand}" ToolTip="Subir a la carpeta padre (clic derecho en el mapa)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Subir"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding BreadcrumbText}" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" Foreground="{StaticResource MutedBrush}"
+                               VerticalAlignment="Center" MaxWidth="520" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding HoverText}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
+                </DockPanel>
+            </Grid>
+        </TabItem>
+    </TabControl>
+</Window>

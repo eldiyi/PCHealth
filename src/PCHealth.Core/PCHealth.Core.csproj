@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.Management" Version="11.0.0" />
+    <InternalsVisibleTo Include="PCHealth.Tests" />
   </ItemGroup>
 
 </Project>

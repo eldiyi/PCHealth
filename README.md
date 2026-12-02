@@ -9,15 +9,18 @@ Herramienta para Windows que reúne en un solo programa la salud del hardware
 
 ```
 src/
-  PCHealth.Core/   Lógica pura: modelos, recogida de datos (WMI, SMART…), cálculos
-  PCHealth.Cli/    App de consola para probar el núcleo
+  PCHealth.Core/   Lógica pura: modelos, recogida de datos (WMI, SMART…), escaneo, treemap
+  PCHealth.Cli/    App de consola
+  PCHealth.App/    App de escritorio (WPF, MVVM con CommunityToolkit.Mvvm)
+tests/
+  PCHealth.Tests/  Tests xUnit (algoritmo del treemap, parseo SMART)
 ```
-
-La interfaz gráfica (fase 4) será otro proyecto que reutilice `PCHealth.Core`.
 
 ## Uso
 
 ```powershell
+dotnet run --project src/PCHealth.App                    # aplicación gráfica
+dotnet test                                              # tests
 dotnet run --project src/PCHealth.Cli                    # inventario + salud SMART
 dotnet run --project src/PCHealth.Cli -- espacio C:      # analizador de espacio
 ```
@@ -35,6 +38,9 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - `pchealth espacio C: [--top N] [--profundidad N]` (Ctrl+C detiene y muestra lo escaneado)
   - Escaneo paralelo con `FileSystemEnumerable`; salta junctions/symlinks para no contar dos veces
   - Mejora futura: leer la MFT de NTFS directamente (como WizTree) para escanear en segundos
-- [ ] **Fase 4** – Interfaz gráfica (WPF): panel de salud + treemap
+- [x] **Fase 4** – Interfaz gráfica (WPF): panel de salud + treemap
+  - Pestaña *Salud*: resumen del equipo, tarjetas por disco, atributos SMART / log NVMe
+  - Pestaña *Espacio*: árbol de carpetas, tipos de archivo y treemap squarified
+  - Treemap: doble clic entra en la carpeta, clic derecho sube, clic selecciona
 - [ ] **Fase 5** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
 - [ ] **Fase 6** – Historial en SQLite, tendencias y alertas
