@@ -4,6 +4,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCHealth.Core.Diagnostics;
+using PCHealth.Core.History;
 
 namespace PCHealth.App.ViewModels;
 
@@ -20,6 +21,12 @@ public sealed partial class MainViewModel : ObservableObject
     public SpaceViewModel Space { get; } = new();
 
     [ObservableProperty] private int _selectedTab;
+
+    /// <summary>Si hay icono en la bandeja para avisar. Sin él, los avisos nuevos no se dan por notificados.</summary>
+    public bool NotificationsEnabled { get; set; }
+
+    /// <summary>Tras guardar el historial; la ventana lo usa para las notificaciones.</summary>
+    public event EventHandler<HistoryResult>? HistoryUpdated;
 
     /// <summary>Los sensores empiezan a leerse la primera vez que se abre su pestaña.</summary>
     partial void OnSelectedTabChanged(int value)
@@ -54,6 +61,12 @@ public sealed partial class MainViewModel : ObservableObject
             var report = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
             Diagnostics.Load(report);
             Overview.Load(ctx, report);
+
+            // Medición del día en el historial (SQLite) y tendencias de los últimos 30 días.
+            var history = await Task.Run(() => HistoryService.RecordAndAnalyze(ctx, report, markNotified: NotificationsEnabled));
+            Overview.LoadHistory(history);
+            Health.LoadHistory(history);
+            HistoryUpdated?.Invoke(this, history);
             await chromium;
         }
         finally

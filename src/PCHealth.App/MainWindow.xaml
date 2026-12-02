@@ -167,6 +167,50 @@
                                     Margin="0,8,0,0" Command="{Binding GoToDiagnosticsCommand}"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- Historial: puntuación de los últimos 30 días y tendencias -->
+                    <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,12,0,0" DataContext="{Binding Overview}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="300"/>
+                                <ColumnDefinition Width="24"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Últimos 30 días" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="PUNTUACIÓN" Style="{StaticResource Caption}"/>
+                                <Grid Height="80" Margin="0,4,0,0">
+                                    <controls:LiveChart Values="{Binding ScoreHistory}" Maximum="100" Capacity="30"
+                                                        Stroke="{DynamicResource AccentBrush}" GridBrush="{DynamicResource LineBrush}"/>
+                                    <TextBlock Text="Aparecerá a partir del segundo día" Foreground="{DynamicResource MutedBrush}" FontSize="12"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding HasScoreHistory, Converter={StaticResource NotVis}}"/>
+                                </Grid>
+                                <DockPanel Margin="0,2,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="hoy" Style="{StaticResource Caption}" FontSize="10"/>
+                                    <TextBlock Text="hace 30 días" Style="{StaticResource Caption}" FontSize="10"/>
+                                </DockPanel>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Tendencias" Style="{StaticResource SectionTitle}"/>
+                                <ItemsControl ItemsSource="{Binding Trends}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:TrendRow}">
+                                            <DockPanel Margin="0,0,0,10">
+                                                <TextBlock Text="&#xE9D2;" FontFamily="{StaticResource IconFont}" Foreground="{Binding Brush}"
+                                                           FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{Binding Brush}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding HistoryStatus}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </TabItem>
@@ -517,6 +561,18 @@
                                                                  Margin="0,4" Foreground="{Binding BarBrush}" Background="{DynamicResource TrackBrush}"
                                                                  BorderThickness="0"/>
                                                     <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+                                                    <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendBrush}" FontSize="12" FontWeight="SemiBold"
+                                                               Margin="0,4,0,0" TextWrapping="Wrap"
+                                                               Visibility="{Binding HasTrend, Converter={StaticResource BoolToVis}}"/>
+                                                    <StackPanel Margin="0,6,0,0" Visibility="{Binding HasHistory, Converter={StaticResource BoolToVis}}"
+                                                                ToolTip="Espacio usado cada día del último mes">
+                                                        <controls:LiveChart Height="34" Values="{Binding History}" Maximum="100" Capacity="30"
+                                                                            Stroke="{Binding BarBrush}" GridBrush="{DynamicResource SubtleLineBrush}"/>
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="hoy" Style="{StaticResource Caption}" FontSize="10" Margin="0"/>
+                                                            <TextBlock Text="uso en los últimos 30 días" Style="{StaticResource Caption}" FontSize="10" Margin="0"/>
+                                                        </DockPanel>
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

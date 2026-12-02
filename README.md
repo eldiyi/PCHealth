@@ -72,7 +72,11 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Pestaña Sensores con gráficas en vivo de los últimos 5 minutos (temperatura y carga de CPU y GPU) y tabla de todos los sensores con mínimo y máximo; `pchealth sensores`
   - Avisos de temperatura alta, de limitación térmica (distancia a TjMax o caída de frecuencia con carga y calor) y de ventilador parado con la CPU caliente
   - Controlador: PawnIO (firmado, se instala aparte); PCHealth no instala ni usa WinRing0. Sin él se ocultan los valores de CPU que serían inventados y la interfaz explica qué falta
-- [ ] **Fase 12** – Historial en SQLite, tendencias y alertas
+- [x] **Fase 12** – Historial en SQLite, tendencias y alertas
+  - Una medición al día en `%LOCALAPPDATA%\PCHealth\history.db` (puntuación, ocupación de cada unidad, valores SMART clave por número de serie, hallazgos y tiempo de arranque si hay permisos); se guarda al analizar en la app o con `pchealth diagnostico`
+  - Tendencias de los últimos 30 días: unidades que se llenarán (regresión lineal), contadores SMART que suben, desgaste de SSD NVMe, caídas de la puntuación y arranques más lentos
+  - Gráfica de la puntuación y tendencias en Resumen; evolución de cada volumen en Salud; `pchealth historial`
+  - Icono en la bandeja del sistema y notificación de Windows con cada tendencia nueva (mientras la app está abierta; en segundo plano llegará con la fase 13)
 - [ ] **Fase 13** – Servicio en segundo plano
 - [ ] **Fase 14** – Modo de acciones opcional y distribución (instalador, winget, CI)
 

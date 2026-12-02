@@ -2,6 +2,7 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PCHealth.App.Theme;
 using PCHealth.Core.Formatting;
+using PCHealth.Core.History;
 using PCHealth.Core.Models;
 using PCHealth.Core.Smart;
 
@@ -9,7 +10,13 @@ namespace PCHealth.App.ViewModels;
 
 public sealed record InfoRow(string Label, string Value);
 
-public sealed record VolumeRow(string Name, double UsedPercent, string Detail, Brush BarBrush);
+public sealed record VolumeRow(string Drive, string Name, double UsedPercent, string Detail, Brush BarBrush,
+    IReadOnlyList<double>? History = null, string? Trend = null, Brush? TrendBrush = null)
+{
+    /// <summary>Con dos días o más ya se puede dibujar la evolución.</summary>
+    public bool HasHistory => History is { Count: >= 2 };
+    public bool HasTrend => Trend is not null;
+}
 
 public sealed record AttributeRow(string Id, string Name, byte Current, byte Worst, byte Threshold, string RawDecimal, string RawHex,
     Brush RowBrush, string? Help, bool IsImportant)
@@ -29,6 +36,7 @@ public sealed partial class DiskCardViewModel : ObservableObject
         var vols = volumes.ToList();
         Letters = vols.Count > 0 ? string.Join(" ", vols.Select(v => v.DriveLetter)) : "—";
         Volumes = vols.Select(v => new VolumeRow(
+            v.DriveLetter,
             string.IsNullOrEmpty(v.Label) ? v.DriveLetter : $"{v.DriveLetter} {v.Label}",
             v.UsedPercent,
             $"{ByteSize.Format(v.FreeBytes)} libres de {ByteSize.Format(v.TotalBytes)}",
@@ -132,7 +140,22 @@ public sealed partial class DiskCardViewModel : ObservableObject
     public bool HasSmartError => SmartError is not null;
 
     public IReadOnlyList<InfoRow> Details { get; }
-    public IReadOnlyList<VolumeRow> Volumes { get; }
+    [ObservableProperty] private IReadOnlyList<VolumeRow> _volumes;
+
+    /// <summary>Añade a cada volumen su evolución de los últimos 30 días y el aviso de llenado, si lo hay.</summary>
+    public void ApplyHistory(HistoryResult history)
+    {
+        Volumes = Volumes.Select(v =>
+        {
+            var alert = history.Alerts.FirstOrDefault(a => a.Subject is { } s && s.Equals(v.Drive, StringComparison.OrdinalIgnoreCase));
+            return v with
+            {
+                History = TrendAnalyzer.VolumeUsedSeries(history.History, history.Today, v.Drive),
+                Trend = alert?.Title,
+                TrendBrush = alert is null ? null : Palette.Brush(Palette.ForLevel(alert.Level)),
+            };
+        }).ToList();
+    }
 
     public IReadOnlyList<InfoRow> NvmeRows { get; } = [];
     public bool HasNvme => NvmeRows.Count > 0;

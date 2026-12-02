@@ -17,7 +17,34 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _vm;
-        Closed += (_, _) => _vm.Sensors.Dispose();
+        Closed += (_, _) =>
+        {
+            _vm.Sensors.Dispose();
+            _tray?.Dispose();
+        };
+    }
+
+    private TrayNotifier? _tray;
+
+    /// <summary>Icono en la bandeja y notificaciones de las tendencias nuevas (no en las capturas).</summary>
+    public void EnableTray()
+    {
+        _tray = new TrayNotifier(ShowFromTray, Close);
+        _vm.NotificationsEnabled = true;
+        _vm.HistoryUpdated += (_, history) =>
+        {
+            _tray.SetStatus($"PCHealth · puntuación {_vm.Diagnostics.Score} de 100" +
+                            (history.Alerts.Count > 0 ? $" · {history.Alerts.Count} tendencia(s)" : ""));
+            _tray.Notify(history.NewAlerts);
+        };
+    }
+
+    private void ShowFromTray()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Show();
+        Activate();
+        _vm.SelectedTab = MainViewModel.OverviewTab;
     }
 
     /// <summary>Retroceso en la pestaña Espacio sube un nivel en el mapa (salvo escribiendo en un cuadro de texto).</summary>

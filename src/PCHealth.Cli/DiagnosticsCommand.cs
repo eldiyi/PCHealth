@@ -1,3 +1,4 @@
+using PCHealth.Core.History;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -14,6 +15,8 @@ internal static class DiagnosticsCommand
         var json = args.Any(a => a.Equals("--json", StringComparison.OrdinalIgnoreCase));
         var ctx = DiagnosticContext.Collect();
         var report = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
+        // Cada diagnóstico es también la medición del día en el historial (la CLI no notifica).
+        var history = HistoryService.RecordAndAnalyze(ctx, report, markNotified: false);
 
         if (json)
         {
@@ -23,6 +26,7 @@ internal static class DiagnosticsCommand
 
         Header($"Diagnóstico · {ctx.Inventory.ComputerName}");
         PrintReport(report);
+        HistoryCommand.PrintTrends(history);
         return 0;
     }
 

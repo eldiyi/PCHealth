@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Formatting;
+using PCHealth.Core.History;
 using PCHealth.Core.Models;
 
 namespace PCHealth.App.ViewModels;
@@ -35,6 +36,16 @@ public sealed partial class HealthViewModel : ObservableObject
             Disks.Add(new DiskCardViewModel(d, ctx.SmartFor(d.DiskNumber),
                 inv.Volumes.Where(v => v.DiskNumber == d.DiskNumber)));
         SelectedDisk = Disks.FirstOrDefault(d => d.Number == previous) ?? Disks.FirstOrDefault();
+        if (_history is not null) foreach (var d in Disks) d.ApplyHistory(_history);
+    }
+
+    private HistoryResult? _history;
+
+    /// <summary>Historial de los últimos 30 días (llega después del análisis).</summary>
+    public void LoadHistory(HistoryResult history)
+    {
+        _history = history;
+        foreach (var d in Disks) d.ApplyHistory(history);
     }
 
     private static string FormatMemory(MemoryInfo m)

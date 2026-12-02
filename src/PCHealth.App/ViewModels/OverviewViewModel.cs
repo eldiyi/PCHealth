@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using PCHealth.App.Theme;
 using PCHealth.Core.Diagnostics;
+using PCHealth.Core.History;
 using PCHealth.Core.Reporting;
 
 namespace PCHealth.App.ViewModels;
@@ -22,8 +23,36 @@ public sealed record ActionRow(int Number, string Title, string HowToFix, string
 }
 
 /// <summary>Pestaña Resumen: estado de un vistazo, lo más importante que hacer y exportar el informe.</summary>
+/// <summary>Un aviso de tendencia (historial de 30 días).</summary>
+public sealed record TrendRow(string Title, string Detail, Brush Brush);
+
 public sealed partial class OverviewViewModel : ObservableObject
 {
+    public ObservableCollection<TrendRow> Trends { get; } = [];
+
+    [ObservableProperty] private IReadOnlyList<double> _scoreHistory = [];
+    [ObservableProperty] private bool _hasScoreHistory;
+    [ObservableProperty] private bool _hasTrends;
+    [ObservableProperty] private string _historyStatus = "El historial se guarda al terminar el análisis.";
+
+    /// <summary>Tendencias de los últimos 30 días y gráfica de la puntuación.</summary>
+    public void LoadHistory(HistoryResult history)
+    {
+        ScoreHistory = TrendAnalyzer.ScoreSeries(history.History, history.Today);
+        HasScoreHistory = ScoreHistory.Count >= 2;
+        Trends.Clear();
+        foreach (var a in history.Alerts)
+            Trends.Add(new TrendRow(a.Title, a.Detail, Palette.Brush(Palette.ForLevel(a.Level))));
+        HasTrends = Trends.Count > 0;
+        HistoryStatus = history.Error ?? (history.Days switch
+        {
+            <= 1 => "Primer día de historial. PCHealth guarda una medición al día cada vez que lo abres; " +
+                    "con unos días de datos avisará de unidades que se llenan, discos que se degradan o arranques más lentos.",
+            _ when !HasTrends => $"{history.Days} días con medición en el último mes · sin tendencias preocupantes.",
+            _ => $"{history.Days} días con medición en el último mes.",
+        });
+    }
+
     public ObservableCollection<StatusCardRow> Cards { get; } = [];
     public ObservableCollection<ActionRow> Actions { get; } = [];
 
