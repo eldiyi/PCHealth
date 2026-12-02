@@ -38,11 +38,19 @@ public static class SpaceAnalysis
     }
 
     /// <summary>Los N archivos más grandes, usando una cola de prioridad (no ordena todo el disco).</summary>
-    public static List<FsNode> LargestFiles(FsNode root, int count)
+    public static List<FsNode> LargestFiles(FsNode root, int count) => LargestFiles(root, count, 0, null);
+
+    /// <summary>
+    /// Los N archivos más grandes que ocupan al menos <paramref name="minBytes"/> y, si se indica,
+    /// no se han modificado desde <paramref name="notModifiedSinceUtc"/>.
+    /// </summary>
+    public static List<FsNode> LargestFiles(FsNode root, int count, long minBytes, DateTime? notModifiedSinceUtc)
     {
         var heap = new PriorityQueue<FsNode, long>(); // mínimo arriba
         foreach (var f in EnumerateFiles(root))
         {
+            if (f.Size < minBytes) continue;
+            if (notModifiedSinceUtc is { } since && f.LastWriteUtc >= since) continue;
             if (heap.Count < count) heap.Enqueue(f, f.Size);
             else if (f.Size > heap.Peek().Size) heap.EnqueueDequeue(f, f.Size);
         }

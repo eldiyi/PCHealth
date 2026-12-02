@@ -59,7 +59,10 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Tiempo de arranque y culpables (administrador), programas al iniciar sesión y tareas programadas frecuentes
   - Aplicaciones que fallan, runtimes sin soporte o repetidos, desgaste de batería, controlador de la gráfica
   - Opciones de Windows (plan de energía, integridad de memoria, Modo juego, HAGS) solo como información
-- [ ] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT
+- [x] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT
+  - Catálogo de 28 ubicaciones (temporales, cachés de shaders, navegadores, npm/pip/NuGet…, Windows.old, discos de WSL/Docker) con nivel de seguridad; `pchealth basura`
+  - Lista plana de archivos filtrada por tamaño y antigüedad; duplicados por tamaño → hash de extremos → xxHash completo, sin contar enlaces duros
+  - Lectura directa de la MFT en NTFS cuando se ejecuta como administrador (`pchealth espacio C:\ --comparar`), con vuelta al recorrido normal
 - [ ] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe
 - [ ] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
 - [ ] **Fase 12** – Historial en SQLite, tendencias y alertas

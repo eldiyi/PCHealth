@@ -4,7 +4,7 @@ using static PCHealth.Cli.ConsoleUi;
 
 namespace PCHealth.Cli;
 
-/// <summary>pchealth espacio &lt;ruta&gt; [--top N] [--profundidad N]</summary>
+/// <summary>pchealth espacio &lt;ruta&gt; [--top N] [--profundidad N] [--antiguos MESES] [--min MB] [--duplicados] [--comparar]</summary>
 internal static class SpaceCommand
 {
     public static async Task<int> RunAsync(string[] args)
@@ -12,9 +12,16 @@ internal static class SpaceCommand
         var path = args.FirstOrDefault(a => !a.StartsWith("--"));
         var top = IntOption(args, "--top", 15);
         var depth = IntOption(args, "--profundidad", 2);
+        var olderMonths = IntOption(args, "--antiguos", 0);
+        var minMb = IntOption(args, "--min", 0);
+        var duplicates = args.Contains("--duplicados", StringComparer.OrdinalIgnoreCase);
+        var compare = args.Contains("--comparar", StringComparer.OrdinalIgnoreCase);
         if (path is null)
         {
-            Console.WriteLine("Uso: pchealth espacio <ruta> [--top N] [--profundidad N]");
+            Console.WriteLine("Uso: pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--min MB] [--duplicados] [--comparar]");
+            Console.WriteLine("  --antiguos 12   solo archivos sin modificar en el último año");
+            Console.WriteLine("  --duplicados    busca archivos de más de 1 MB con el mismo contenido");
+            Console.WriteLine("  --comparar      en la raíz de una unidad NTFS, mide la MFT frente al recorrido normal (administrador)");
             return 1;
         }
         // "C:" a secas significa "carpeta actual de C:"; el usuario casi siempre quiere la raíz.
@@ -23,7 +30,7 @@ internal static class SpaceCommand
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
-        var scanner = new DiskScanner();
+        var scanner = new DiskScanner { PreferMft = true };
         Header($"Analizando {Path.GetFullPath(path)}");
         Console.WriteLine("  (Ctrl+C para detener y ver lo escaneado hasta ahora)");
 
@@ -41,9 +48,13 @@ internal static class SpaceCommand
         }
 
         PrintSummary(result);
+        if (scanner.UsedMft) WriteColored("  Leído directamente de la MFT\n", ConsoleColor.DarkGray);
+        else if (scanner.MftFallbackReason is { } why) WriteColored($"  Sin lectura de la MFT: {why}\n", ConsoleColor.DarkGray);
         PrintTree(result.Root, depth);
         PrintExtensions(result.Root, top);
-        PrintLargestFiles(result.Root, top);
+        PrintLargestFiles(result.Root, top, minMb * 1024L * 1024, olderMonths);
+        if (duplicates) await PrintDuplicatesAsync(result.Root, top, cts.Token);
+        if (compare) await CompareAsync(path, result, scanner, cts.Token);
         Console.WriteLine();
         return 0;
     }
@@ -134,12 +145,63 @@ internal static class SpaceCommand
         }
     }
 
-    private static void PrintLargestFiles(FsNode root, int top)
+    private static void PrintLargestFiles(FsNode root, int top, long minBytes, int olderMonths)
     {
-        Header($"Los {top} archivos más grandes");
-        var width = Console.IsOutputRedirected ? 200 : Math.Max(40, Console.WindowWidth - 16);
-        foreach (var f in SpaceAnalysis.LargestFiles(root, top))
-            Console.WriteLine($"  {ByteSize.Format((ulong)f.Size),9}  {Ellipsis(f.FullPath, width)}");
+        DateTime? since = olderMonths > 0 ? DateTime.UtcNow.AddMonths(-olderMonths) : null;
+        Header(since is null ? $"Los {top} archivos más grandes" : $"Los {top} archivos más grandes sin tocar en {olderMonths} meses");
+        var width = Console.IsOutputRedirected ? 200 : Math.Max(40, Console.WindowWidth - 30);
+        var files = SpaceAnalysis.LargestFiles(root, top, minBytes, since);
+        if (files.Count == 0) Console.WriteLine("  Ningún archivo cumple el filtro.");
+        foreach (var f in files)
+            Console.WriteLine($"  {ByteSize.Format((ulong)f.Size),9}  {f.LastWriteUtc.ToLocalTime():dd/MM/yyyy}  {Ellipsis(f.FullPath, width)}");
+    }
+
+    private static async Task PrintDuplicatesAsync(FsNode root, int top, CancellationToken ct)
+    {
+        Header("Archivos duplicados (más de 1 MB)");
+        var finder = new DuplicateFinder();
+        var task = finder.FindAsync(root, ct);
+        if (!Console.IsOutputRedirected)
+            while (!task.IsCompleted)
+            {
+                Console.Write($"\r  {finder.Stage}: {finder.FilesDone:N0}/{finder.FilesTotal:N0} · {ByteSize.Format((ulong)finder.BytesRead)} leídos   ");
+                await Task.WhenAny(task, Task.Delay(200));
+            }
+        var r = await task;
+        if (!Console.IsOutputRedirected) Console.Write("\r" + new string(' ', 70) + "\r");
+        if (r.Cancelled) WriteColored("  ⚠ Búsqueda detenida: resultados parciales.\n", ConsoleColor.Yellow);
+        Console.WriteLine($"  {r.Groups.Count:N0} grupos · se liberarían {ByteSize.Format((ulong)r.WastedBytes)} · {r.Elapsed.TotalSeconds:F1} s" +
+                          (r.HardLinksSkipped > 0 ? $" · {r.HardLinksSkipped:N0} enlaces duros descartados" : "") +
+                          (r.Unreadable > 0 ? $" · {r.Unreadable:N0} sin leer" : ""));
+        var width = Console.IsOutputRedirected ? 200 : Math.Max(40, Console.WindowWidth - 8);
+        foreach (var g in r.Groups.Take(top))
+        {
+            WriteColored($"  {g.Files.Count} × {ByteSize.Format((ulong)g.Size)} (sobran {ByteSize.Format((ulong)g.WastedBytes)})\n", ConsoleColor.White);
+            foreach (var f in g.Files.Take(6)) Console.WriteLine($"      {Ellipsis(f.FullPath, width)}");
+            if (g.Files.Count > 6) WriteColored($"      … y {g.Files.Count - 6} más\n", ConsoleColor.DarkGray);
+        }
+    }
+
+    /// <summary>Mide el recorrido normal frente a la lectura de la MFT sobre la misma unidad.</summary>
+    private static async Task CompareAsync(string path, ScanResult first, DiskScanner firstScanner, CancellationToken ct)
+    {
+        Header("Comparación MFT / recorrido normal");
+        if (!MftScanner.IsNtfsVolumeRoot(path))
+        {
+            Console.WriteLine("  Solo se puede comparar en la raíz de una unidad NTFS (p. ej. C:\\).");
+            return;
+        }
+        var other = new DiskScanner { PreferMft = !firstScanner.UsedMft };
+        var second = await other.ScanAsync(path, ct);
+        var (mft, normal) = firstScanner.UsedMft ? (first, second) : other.UsedMft ? (second, first) : (null, first);
+        if (mft is null)
+        {
+            Console.WriteLine($"  No se pudo leer la MFT: {other.MftFallbackReason ?? firstScanner.MftFallbackReason}");
+            return;
+        }
+        Console.WriteLine($"  MFT:       {mft.Elapsed.TotalSeconds,6:F1} s · {mft.Files,12:N0} archivos · {ByteSize.Format((ulong)mft.Root.Size)}");
+        Console.WriteLine($"  Recorrido: {normal.Elapsed.TotalSeconds,6:F1} s · {normal.Files,12:N0} archivos · {ByteSize.Format((ulong)normal.Root.Size)}");
+        Console.WriteLine("  (la MFT cuenta una vez los archivos con varios enlaces duros y ve carpetas protegidas)");
     }
 
     private static int IntOption(string[] args, string name, int fallback)

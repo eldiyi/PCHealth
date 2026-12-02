@@ -14,6 +14,7 @@ public abstract class DataHealthCheck<T>(Func<CancellationToken, T>? source) : I
     public abstract string Name { get; }
     public abstract DiagnosticCategory Category { get; }
     public virtual bool RequiresAdmin => false;
+    public virtual TimeSpan? Timeout => null;
 
     /// <summary>Lectura real de los datos (se puede sustituir en las pruebas).</summary>
     protected abstract T Read(CancellationToken ct);

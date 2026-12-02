@@ -27,6 +27,7 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     public SpaceViewModel()
     {
+        InitTools();
         foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable))
             Drives.Add(new DriveOption([d.RootDirectory.FullName],
                 $"{d.Name.TrimEnd('\\')}  {d.VolumeLabel}  ·  {ByteSize.Format((ulong)d.TotalFreeSpace)} libres"));
@@ -66,7 +67,7 @@ public sealed partial class SpaceViewModel : ObservableObject
     [ObservableProperty] private string _targetPath;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ScanCommand), nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ScanCommand), nameof(CancelCommand), nameof(FindDuplicatesCommand))]
     private bool _isScanning;
 
     [ObservableProperty] private string _progressText = "Elige una unidad o carpeta y pulsa Analizar.";
@@ -131,7 +132,7 @@ public sealed partial class SpaceViewModel : ObservableObject
 
         IsScanning = true;
         _cts = new CancellationTokenSource();
-        var scanner = new DiskScanner();
+        var scanner = new DiskScanner { PreferMft = PCHealth.Core.Smart.SmartReader.IsAdministrator() };
 
         // Refrescamos el progreso con un temporizador en vez de un evento por archivo.
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
@@ -142,7 +143,7 @@ public sealed partial class SpaceViewModel : ObservableObject
         try
         {
             var result = await scanner.ScanAsync(paths, _cts.Token);
-            ShowResult(result);
+            ShowResult(result, scanner);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -226,7 +227,7 @@ public sealed partial class SpaceViewModel : ObservableObject
         if (folder is not null) TreemapRoot = folder;
     }
 
-    private void ShowResult(ScanResult r)
+    private void ShowResult(ScanResult r, DiskScanner scanner)
     {
         var root = r.Root;
         var stats = SpaceAnalysis.ByExtension(root);
@@ -257,6 +258,8 @@ public sealed partial class SpaceViewModel : ObservableObject
         SummaryText = $"{ByteSize.Format((ulong)root.Size)} · {r.Files:N0} archivos · {r.Directories:N0} carpetas";
         ProgressText = (r.Cancelled ? "Detenido (datos parciales). " : "Completado. ") +
                        $"{r.Elapsed.TotalSeconds:F1} s ({speed:N0} archivos/s)" +
+                       (scanner.UsedMft ? " · lectura directa de la MFT" : "") +
                        (r.InaccessibleDirectories > 0 ? $" · {r.InaccessibleDirectories:N0} carpetas sin permiso" : "");
+        OnScanFinished(root);
     }
 }

@@ -42,6 +42,18 @@ public sealed class DiskScanner
     public long BytesScanned => Interlocked.Read(ref _bytes);
     public string CurrentPath => _currentPath;
 
+    /// <summary>
+    /// Si se analiza la raíz de una unidad NTFS, intentar leer la MFT directamente (mucho más rápido;
+    /// necesita administrador). Si no se puede, se recorre la unidad carpeta a carpeta como siempre.
+    /// </summary>
+    public bool PreferMft { get; init; }
+
+    /// <summary>Alguna unidad se ha leído desde la MFT.</summary>
+    public bool UsedMft { get; private set; }
+
+    /// <summary>Por qué no se pudo usar la MFT (si se intentó).</summary>
+    public string? MftFallbackReason { get; private set; }
+
     /// <summary>Nombre del nodo raíz cuando se analizan varias unidades a la vez.</summary>
     public const string MultiRootName = "Todos los discos";
 
@@ -121,6 +133,7 @@ public sealed class DiskScanner
     {
         ct.ThrowIfCancellationRequested();
         _currentPath = path;
+        if (depth == 0 && PreferMft && TryMft(node, path, ct)) return;
         Interlocked.Increment(ref _dirs);
 
         var children = new List<FsNode>();
@@ -190,6 +203,27 @@ public sealed class DiskScanner
             children.Sort(static (a, b) => b.Size.CompareTo(a.Size));
             children.TrimExcess();
             node.ChildList = children;
+        }
+    }
+
+    private bool TryMft(FsNode node, string path, CancellationToken ct)
+    {
+        if (!MftScanner.IsNtfsVolumeRoot(path)) return false;
+        try
+        {
+            var (files, dirs, bytes) = MftScanner.Fill(node, path,
+                (done, total) => _currentPath = $"{path} · leyendo la MFT ({100 * done / Math.Max(1, total)} %)", ct);
+            Interlocked.Add(ref _files, files);
+            Interlocked.Add(ref _dirs, dirs + 1);
+            Interlocked.Add(ref _bytes, bytes);
+            UsedMft = true;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+                                       or NotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            MftFallbackReason = ex.Message;
+            return false;
         }
     }
 

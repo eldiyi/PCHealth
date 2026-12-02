@@ -10,6 +10,7 @@ public partial class App : Application
     ///   --captura archivo.png   guarda una imagen de la ventana y se cierra
     ///   --pestana diagnostico|salud|navegadores|espacio pestaña inicial
     ///   --escanear ruta         lanza el análisis de espacio al arrancar
+    ///   --subpestana archivos|duplicados|basura   abre esa subpestaña de Espacio y la ejecuta
     /// </summary>
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -30,10 +31,11 @@ public partial class App : Application
         var capture = Arg("--captura");
 
         await window.StartupAsync(tab, scan);
+        if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
         if (capture is not null)
         {
             await window.CaptureAsync(capture);
-            if (scan is not null)
+            if (scan is not null && Arg("--subpestana") is null)
             {
                 // Tras un análisis guardamos también la pestaña de salud: "captura-salud.png".
                 window.SelectTab(ViewModels.MainViewModel.HealthTab);

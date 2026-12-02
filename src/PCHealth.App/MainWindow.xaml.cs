@@ -43,6 +43,29 @@ public partial class MainWindow : Window
     public void SelectTab(int index) => _vm.SelectedTab = index;
 
     /// <summary>Guarda una imagen PNG de la ventana (para documentación y pruebas visuales).</summary>
+    /// <summary>
+    /// Para capturas: abre una subpestaña de Espacio y ejecuta su acción
+    /// (archivos = filtro de un año, duplicados = buscar, basura = medir).
+    /// </summary>
+    public async Task SpaceToolAsync(string name)
+    {
+        switch (name.ToLowerInvariant())
+        {
+            case "archivos":
+                SpaceTools.SelectedIndex = 1;
+                _vm.Space.SelectedAgeFilter = _vm.Space.AgeFilters[2];
+                break;
+            case "duplicados":
+                SpaceTools.SelectedIndex = 2;
+                await _vm.Space.FindDuplicatesCommand.ExecuteAsync(null);
+                break;
+            case "basura":
+                SpaceTools.SelectedIndex = 3;
+                await _vm.Space.MeasureJunkCommand.ExecuteAsync(null);
+                break;
+        }
+    }
+
     public async Task CaptureAsync(string file)
     {
         // Esperamos a que termine el redibujado pendiente (el treemap se pinta en segundo plano).
@@ -78,7 +101,12 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void Treemap_ZoomInRequested(object? sender, FsNode node) => _vm.Space.ZoomInto(node);
+    private void FileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is FileRow row) _vm.Space.SelectFileCommand.Execute(row);
+    }
+
+        private void Treemap_ZoomInRequested(object? sender, FsNode node) => _vm.Space.ZoomInto(node);
 
     private void Treemap_ZoomOutRequested(object? sender, EventArgs e) => _vm.Space.ZoomOut();
 }

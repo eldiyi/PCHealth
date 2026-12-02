@@ -680,9 +680,9 @@
                     </Border>
 
                     <Border Grid.Column="2" Style="{StaticResource Card}" Padding="6">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="Tipos de archivo" FontWeight="SemiBold" FontSize="14" Margin="8,4,8,8"/>
-                            <ListView ItemsSource="{Binding Extensions}" BorderThickness="0">
+                        <TabControl x:Name="SpaceTools" Style="{StaticResource SubTabs}">
+                            <TabItem Header="Tipos de archivo">
+                                <ListView ItemsSource="{Binding Extensions}" BorderThickness="0">
                                 <ListView.View>
                                     <GridView>
                                         <GridViewColumn Width="34">
@@ -699,7 +699,116 @@
                                     </GridView>
                                 </ListView.View>
                             </ListView>
-                        </DockPanel>
+                            </TabItem>
+
+                            <!-- Archivos grandes y antiguos -->
+                            <TabItem Header="Archivos">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,6">
+                                        <ComboBox ItemsSource="{Binding SizeFilters}" SelectedItem="{Binding SelectedSizeFilter}"
+                                                  Width="140" Padding="6,4" Margin="0,0,6,0"/>
+                                        <ComboBox ItemsSource="{Binding AgeFilters}" SelectedItem="{Binding SelectedAgeFilter}"
+                                                  Width="200" Padding="6,4"/>
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding FilesSummary}" Foreground="{StaticResource MutedBrush}"
+                                               Margin="6,0,6,6" TextTrimming="CharacterEllipsis"/>
+                                    <ListView x:Name="FilesList" ItemsSource="{Binding FilteredFiles}" BorderThickness="0"
+                                              SelectionChanged="FileList_SelectionChanged">
+                                        <ListView.View>
+                                            <GridView>
+                                                <GridViewColumn Header="Archivo" Width="170" DisplayMemberBinding="{Binding Name}"/>
+                                                <GridViewColumn Header="Tamaño" Width="74" DisplayMemberBinding="{Binding SizeText}"/>
+                                                <GridViewColumn Header="Modificado" Width="90" DisplayMemberBinding="{Binding ModifiedText}"/>
+                                                <GridViewColumn Header="Carpeta" Width="260" DisplayMemberBinding="{Binding Folder}"/>
+                                            </GridView>
+                                        </ListView.View>
+                                    </ListView>
+                                </DockPanel>
+                            </TabItem>
+
+                            <!-- Duplicados -->
+                            <TabItem Header="Duplicados">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,6">
+                                        <Button Style="{StaticResource PrimaryButton}" Content="Buscar duplicados"
+                                                Command="{Binding FindDuplicatesCommand}" Margin="0,0,6,0"/>
+                                        <Button Style="{StaticResource FlatButton}" Content="Detener" Command="{Binding CancelDuplicatesCommand}"/>
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding DuplicatesStatus}" Foreground="{StaticResource MutedBrush}"
+                                               Margin="6,0,6,6" TextWrapping="Wrap"/>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding Duplicates}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,6">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Header}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                                            <ItemsControl ItemsSource="{Binding Files}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                                                                                Command="{Binding DataContext.SelectFileCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                                CommandParameter="{Binding}" ToolTip="{Binding Node.FullPath, Mode=OneWay}">
+                                                                            <TextBlock Foreground="{StaticResource AccentBrush}" Text="{Binding ShortPath, Mode=OneWay}"/>
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </TabItem>
+
+                            <!-- Basura conocida -->
+                            <TabItem Header="Basura conocida">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,6">
+                                        <Button Style="{StaticResource PrimaryButton}" Content="Medir" Command="{Binding MeasureJunkCommand}"/>
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding JunkStatus}" Foreground="{StaticResource MutedBrush}"
+                                               Margin="6,0,6,6" TextWrapping="Wrap"/>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding Junk}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,7">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel ToolTip="{Binding Detail}">
+                                                                <TextBlock TextTrimming="CharacterEllipsis">
+                                                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                    <Run Text="{Binding SizeText, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
+                                                                </TextBlock>
+                                                                <TextBlock Margin="0,1,0,0">
+                                                                    <Run Text="{Binding SafetyText, Mode=OneWay}" Foreground="{Binding SafetyBrush, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                                    <Run Text="{Binding Category, StringFormat=' · {0}', Mode=OneWay}" Foreground="{StaticResource MutedBrush}"/>
+                                                                </TextBlock>
+                                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                                <TextBlock Text="{Binding HowTo}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Style="{StaticResource FlatButton}" Padding="8,4" Margin="8,0,0,0"
+                                                                    VerticalAlignment="Top" ToolTip="Abrir en el Explorador"
+                                                                    Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                    CommandParameter="{Binding Path}">
+                                                                <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets"/>
+                                                            </Button>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </TabItem>
+                        </TabControl>
                     </Border>
                 </Grid>
 

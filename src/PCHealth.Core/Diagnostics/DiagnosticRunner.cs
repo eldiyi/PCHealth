@@ -35,6 +35,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
     [
         new Checks.DiskHealthCheck(),
         new Checks.FreeSpaceCheck(),
+        new Checks.JunkCheck(),
         new Checks.StorageConfigCheck(),
         new Checks.PcieLinkCheck(),
         new Checks.MemoryCheck(),
