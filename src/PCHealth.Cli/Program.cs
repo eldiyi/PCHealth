@@ -2,8 +2,22 @@
 using PCHealth.Core.Formatting;
 using PCHealth.Core.Inventory;
 using PCHealth.Core.Models;
+using PCHealth.Core.Smart;
+using PCHealth.Cli;
+using static PCHealth.Cli.ConsoleUi;
 
 Console.OutputEncoding = Encoding.UTF8;
+
+// Comandos:  pchealth [salud]                      → inventario + SMART (por defecto)
+//            pchealth espacio <ruta> [--top N] [--profundidad N]
+if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreCase))
+    return await SpaceCommand.RunAsync(args[1..]);
+
+if (args.Length > 0 && !args[0].Equals("salud", StringComparison.OrdinalIgnoreCase))
+{
+    Console.WriteLine("Uso: pchealth [salud] | pchealth espacio <ruta> [--top N] [--profundidad N]");
+    return 1;
+}
 
 var collector = new InventoryCollector();
 var inv = collector.Collect();
@@ -32,16 +46,29 @@ Header("Gráficos");
 foreach (var g in inv.Gpus)
     Console.WriteLine($"  {g.Name} · driver {g.DriverVersion}");
 
+var isAdmin = SmartReader.IsAdministrator();
+var smartByDisk = SmartReader.ReadAll(inv.Disks).ToDictionary(r => r.DiskNumber);
+
 Header("Discos físicos");
+if (!isAdmin)
+    WriteColored("  ⚠ Sin permisos de administrador: la lectura SMART puede ser parcial o fallar.\n", ConsoleColor.DarkYellow);
+
 foreach (var d in inv.Disks)
 {
+    var smart = smartByDisk.GetValueOrDefault(d.DiskNumber);
     Console.Write($"  [{d.DiskNumber}] {d.Model}  ");
-    WriteColored(HealthText(d.Health), HealthColor(d.Health));
+    if (smart is { IsAvailable: true })
+        WriteColored(LevelText(smart.Health), LevelColor(smart.Health.Level));
+    else
+        WriteColored(HealthText(d.Health) + " (según Windows)", HealthColor(d.Health));
     Console.WriteLine();
     Console.WriteLine($"      {d.MediaType} · {d.BusType} · {ByteSize.Format(d.SizeBytes)} · firmware {d.FirmwareVersion} · estado {d.OperationalStatus}");
     Console.WriteLine($"      Nº serie: {d.SerialNumber}");
     foreach (var v in inv.Volumes.Where(v => v.DiskNumber == d.DiskNumber))
         PrintVolume(v, indent: "      ");
+
+    if (smart is not null) PrintSmart(smart);
+    Console.WriteLine();
 }
 
 var orphanVolumes = inv.Volumes.Where(v => v.DiskNumber is null || inv.Disks.All(d => d.DiskNumber != v.DiskNumber)).ToList();
@@ -58,15 +85,70 @@ if (collector.Errors.Count > 0)
 }
 
 Console.WriteLine();
-return;
+return 0;
 
 // ---------- utilidades de presentación ----------
 
-static void Header(string title)
+static void PrintSmart(SmartReport r)
 {
-    Console.WriteLine();
-    WriteColored($"== {title} ==\n", ConsoleColor.Cyan);
+    const string ind = "      ";
+    if (!r.IsAvailable)
+    {
+        WriteColored($"{ind}SMART no disponible: {r.Error}\n", ConsoleColor.DarkGray);
+        return;
+    }
+
+    var parts = new List<string>();
+    if (r.TemperatureCelsius is { } t) parts.Add($"{t} °C");
+    if (r.PowerOnHours is { } h) parts.Add($"{h:N0} h encendido ({h / 24.0 / 365:F1} años)");
+    if (r.PowerCycles is { } c) parts.Add($"{c:N0} encendidos");
+    Console.WriteLine($"{ind}SMART: {string.Join(" · ", parts)}");
+
+    foreach (var reason in r.Health.Reasons)
+        WriteColored($"{ind}  ! {reason}\n", LevelColor(r.Health.Level));
+
+    if (r.Nvme is { } n)
+    {
+        Console.WriteLine($"{ind}Vida usada {n.PercentageUsed}% · reserva {n.AvailableSparePercent}% (umbral {n.AvailableSpareThresholdPercent}%)");
+        Console.WriteLine($"{ind}Leído {ByteSize.Format(n.BytesRead)} · escrito {ByteSize.Format(n.BytesWritten)}");
+        Console.WriteLine($"{ind}Apagados inseguros {n.UnsafeShutdowns:N0} · errores de medio {n.MediaErrors:N0} · entradas de log de error {n.ErrorLogEntries:N0}");
+    }
+
+    if (r.AtaAttributes.Count > 0)
+    {
+        WriteColored($"{ind} ID  Atributo                            Actual  Peor  Umbral  Raw\n", ConsoleColor.DarkGray);
+        foreach (var a in r.AtaAttributes)
+        {
+            var line = $"{ind} {a.Id:X2}  {a.Name,-34} {a.Current,6} {a.Worst,5} {a.Threshold,7}  {a.Raw}";
+            var critical = a.Id is AtaAttributeNames.ReallocatedSectors or AtaAttributeNames.CurrentPendingSectors
+                or AtaAttributeNames.OfflineUncorrectable;
+            var color = a.IsFailing ? ConsoleColor.Red
+                : critical && (a.Raw & 0xFFFF_FFFF) > 0 ? ConsoleColor.Yellow
+                : Console.ForegroundColor;
+            WriteColored(line + "\n", color);
+        }
+    }
 }
+
+static string LevelText(HealthAssessment h)
+{
+    var pct = h.HealthPercent is { } p ? $" ({p}%)" : "";
+    return h.Level switch
+    {
+        HealthLevel.Good => $"● Bueno{pct}",
+        HealthLevel.Caution => $"● Precaución{pct}",
+        HealthLevel.Bad => $"● Malo{pct}",
+        _ => "● Desconocido",
+    };
+}
+
+static ConsoleColor LevelColor(HealthLevel l) => l switch
+{
+    HealthLevel.Good => ConsoleColor.Green,
+    HealthLevel.Caution => ConsoleColor.Yellow,
+    HealthLevel.Bad => ConsoleColor.Red,
+    _ => ConsoleColor.Gray,
+};
 
 static void PrintVolume(VolumeInfo v, string indent)
 {
@@ -74,20 +156,6 @@ static void PrintVolume(VolumeInfo v, string indent)
     Console.Write($"{indent}{name,-22} ");
     WriteColored(Bar(v.UsedPercent), v.UsedPercent >= 90 ? ConsoleColor.Red : v.UsedPercent >= 75 ? ConsoleColor.Yellow : ConsoleColor.Green);
     Console.WriteLine($" {v.UsedPercent,5:F1}%  libres {ByteSize.Format(v.FreeBytes)} de {ByteSize.Format(v.TotalBytes)} · {v.FileSystem}");
-}
-
-static string Bar(double percent, int width = 20)
-{
-    var filled = (int)Math.Round(Math.Clamp(percent, 0, 100) / 100 * width);
-    return "[" + new string('█', filled) + new string('░', width - filled) + "]";
-}
-
-static void WriteColored(string text, ConsoleColor color)
-{
-    var previous = Console.ForegroundColor;
-    Console.ForegroundColor = color;
-    Console.Write(text);
-    Console.ForegroundColor = previous;
 }
 
 static string HealthText(WindowsHealthStatus h) => h switch

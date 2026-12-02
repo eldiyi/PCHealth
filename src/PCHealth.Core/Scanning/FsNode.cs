@@ -1,0 +1,59 @@
+namespace PCHealth.Core.Scanning;
+
+/// <summary>
+/// Un nodo del árbol de archivos: una carpeta o un archivo.
+/// Se guarda solo lo imprescindible porque un disco puede tener millones de nodos.
+/// </summary>
+public sealed class FsNode
+{
+    private static readonly IReadOnlyList<FsNode> NoChildren = [];
+    internal List<FsNode>? ChildList;
+
+    internal FsNode(string name, FsNode? parent, bool isDirectory, long size, DateTime lastWriteUtc)
+    {
+        Name = name;
+        Parent = parent;
+        IsDirectory = isDirectory;
+        Size = size;
+        LastWriteUtc = lastWriteUtc;
+    }
+
+    public string Name { get; }
+    public FsNode? Parent { get; }
+    public bool IsDirectory { get; }
+
+    /// <summary>Tamaño lógico en bytes. En carpetas, la suma de todo su contenido.</summary>
+    public long Size { get; internal set; }
+
+    /// <summary>En carpetas: número total de archivos que contiene (recursivo). En archivos: 1.</summary>
+    public long FileCount { get; internal set; }
+
+    public DateTime LastWriteUtc { get; }
+
+    /// <summary>La carpeta es un enlace (junction/symlink) y no se ha recorrido para no contar dos veces.</summary>
+    public bool IsLink { get; internal init; }
+
+    /// <summary>No se pudo leer el contenido de la carpeta (normalmente por permisos).</summary>
+    public bool IsInaccessible { get; internal set; }
+
+    /// <summary>Hijos ordenados de mayor a menor tamaño.</summary>
+    public IReadOnlyList<FsNode> Children => ChildList ?? NoChildren;
+
+    public string Extension
+    {
+        get
+        {
+            if (IsDirectory) return string.Empty;
+            var dot = Name.LastIndexOf('.');
+            return dot <= 0 || dot == Name.Length - 1 ? "(sin extensión)" : Name[dot..].ToLowerInvariant();
+        }
+    }
+
+    /// <summary>Ruta completa reconstruida desde la raíz (no se guarda para ahorrar memoria).</summary>
+    public string FullPath => Parent is null ? Name : Path.Combine(Parent.FullPath, Name);
+
+    /// <summary>Porcentaje que ocupa este nodo dentro de su carpeta padre.</summary>
+    public double PercentOfParent => Parent is { Size: > 0 } p ? 100.0 * Size / p.Size : 100;
+
+    public override string ToString() => FullPath;
+}
