@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.History;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Service;
+using PCHealth.Core.Updates;
 
 namespace PCHealth.App.ViewModels;
 
@@ -23,6 +25,36 @@ public sealed partial class MainViewModel : ObservableObject
     public ActionsService Actions => ActionsService.Instance;
 
     [ObservableProperty] private int _selectedTab;
+
+    /// <summary>Versión nueva publicada en GitHub, si la hay (se mira una vez al abrir).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateText))]
+    private UpdateInfo? _update;
+
+    public bool HasUpdate => Update is not null;
+    public string UpdateText => Update is { } u ? $"Nueva versión {u.Version.ToString(3)}" : "";
+    public string VersionText => $"PCHealth {UpdateChecker.CurrentText}";
+
+    /// <summary>Sin repositorio configurado al compilar, o desactivado en ajustes.json, no se conecta a nada.</summary>
+    public async Task CheckForUpdatesAsync()
+    {
+        if (UpdateChecker.Repository is null || !AppSettings.Load().CheckForUpdates) return;
+        try
+        {
+            Update = await UpdateChecker.CheckAsync();
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                       or InvalidOperationException or KeyNotFoundException)
+        {
+            // Sin conexión o respuesta rara: ya se mirará la próxima vez.
+        }
+    }
+
+    [RelayCommand]
+    private void OpenUpdate()
+    {
+        if (Update is { } u) Process.Start(new ProcessStartInfo(u.PageUrl) { UseShellExecute = true })?.Dispose();
+    }
 
     /// <summary>Si hay icono en la bandeja para avisar. Sin él, los avisos nuevos no se dan por notificados.</summary>
     public bool NotificationsEnabled { get; set; }

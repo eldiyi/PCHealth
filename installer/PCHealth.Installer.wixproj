@@ -1,0 +1,17 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <!-- Se construye desde build/publish.ps1, que antes deja la app, la CLI y el servicio en PublishDir. -->
+  <PropertyGroup>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.14.0</ProductVersion>
+    <PublishDir Condition="'$(PublishDir)' == ''">..\artifacts\install\</PublishDir>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir)</DefineConstants>
+    <OutputName>PCHealth.Installer</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- ICE43/57: el acceso directo va en el menú Inicio de todos los usuarios (Scope=perMachine), no en el del usuario. -->
+    <SuppressIces>ICE61;ICE43;ICE57</SuppressIces>
+    <!-- DelayedAutoStart de MsiServiceConfig funciona en Windows 10/11; el aviso es por versiones antiguas. -->
+    <SuppressSpecificWarnings>1149</SuppressSpecificWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

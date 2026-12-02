@@ -95,6 +95,11 @@
                                     </StackPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button Style="{DynamicResource LinkButton}" Margin="0,0,14,0" VerticalAlignment="Center"
+                                                Command="{Binding OpenUpdateCommand}" ToolTip="{Binding VersionText, StringFormat='Tienes {0}. Abrir la página de la versión nueva'}"
+                                                Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding UpdateText}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
+                                        </Button>
+                                        <Button Style="{DynamicResource LinkButton}" Margin="0,0,14,0" VerticalAlignment="Center"
                                                 Command="{Binding Actions.OpenLogCommand}" ToolTip="Ver todo lo que ha hecho el modo de acciones"
                                                 Visibility="{Binding Actions.Enabled, Converter={StaticResource BoolToVis}}">
                                             <TextBlock Text="Registro" Foreground="{DynamicResource AccentBrush}"/>

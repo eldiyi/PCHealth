@@ -1,0 +1,60 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="PCHealth" Manufacturer="PCHealth" Version="$(ProductVersion)" Language="3082" Codepage="1252"
+           UpgradeCode="6B0E4C1A-7F51-4C3E-9D0B-2C7A4D9E5F11" Scope="perMachine" InstallerVersion="500">
+    <SummaryInformation Description="PCHealth: salud del PC, espacio en disco y servicio de medición diaria" />
+
+    <MajorUpgrade DowngradeErrorMessage="Ya hay instalada una versión más nueva de PCHealth." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- El servicio instalado a mano («pchealth servicio instalar») vive en ...\PCHealth\Servicio y tiene el mismo
+         nombre: el instalador no puede registrar otro encima. -->
+    <Property Id="MANUALSERVICE">
+      <RegistrySearch Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\PCHealth" Name="ImagePath" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR NOT MANUALSERVICE OR NOT (MANUALSERVICE &gt;&lt; &quot;\Servicio\&quot;)"
+            Message="El servicio de PCHealth está instalado a mano. Desinstálalo antes desde una consola de administrador con «pchealth servicio desinstalar» (el historial se conserva) y vuelve a abrir este instalador." />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PCHealth" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="PCHealth" Level="1">
+      <!-- Todo lo publicado salvo los tres ejecutables, que llevan acceso directo, servicio y PATH. -->
+      <Files Directory="INSTALLFOLDER" Include="$(PublishDir)**">
+        <Exclude Files="$(PublishDir)PCHealth.App.exe" />
+        <Exclude Files="$(PublishDir)PCHealth.Service.exe" />
+        <Exclude Files="$(PublishDir)pchealth.exe" />
+      </Files>
+
+      <Component Directory="INSTALLFOLDER">
+        <File Id="AppExe" Source="$(PublishDir)PCHealth.App.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="PCHealth"
+                    Description="Salud del PC y espacio en disco" WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+        </File>
+      </Component>
+
+      <Component Directory="INSTALLFOLDER">
+        <File Id="CliExe" Source="$(PublishDir)pchealth.exe" KeyPath="yes" />
+        <!-- «pchealth» en cualquier consola. -->
+        <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+      </Component>
+
+      <Component Directory="INSTALLFOLDER">
+        <File Id="ServiceExe" Source="$(PublishDir)PCHealth.Service.exe" KeyPath="yes" />
+        <ServiceInstall Name="PCHealth" DisplayName="PCHealth" Type="ownProcess" Start="auto" ErrorControl="normal"
+                        Account="LocalSystem" Vital="yes"
+                        Description="Mide a diario la salud del equipo (discos, SMART, arranque) y se la da a PCHealth sin pedir permisos de administrador.">
+          <ServiceConfig DelayedAutoStart="yes" OnInstall="yes" OnReinstall="yes" />
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="none"
+                              RestartServiceDelayInSeconds="60" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Name="PCHealth" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

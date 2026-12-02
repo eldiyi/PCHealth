@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: {{ID}}
+PackageVersion: {{VERSION}}
+PackageLocale: es-ES
+Publisher: {{OWNER}}
+PublisherUrl: https://github.com/{{OWNER}}
+PackageName: PCHealth
+PackageUrl: https://github.com/{{REPO}}
+License: Propietaria
+ShortDescription: Salud del PC, espacio en disco, apps con Chromium y servicio de medición diaria.
+Description: |-
+  PCHealth revisa el estado del equipo (discos y SMART, temperaturas, memoria, arranque, pantallazos azules),
+  encuentra qué ocupa el disco y qué apps llevan su propia copia de Chromium, guarda un historial diario
+  y avisa de tendencias. Incluye la herramienta de línea de comandos «pchealth».
+Tags:
+  - diagnostico
+  - disco
+  - smart
+  - limpieza
+  - salud
+ReleaseNotesUrl: https://github.com/{{REPO}}/releases/tag/v{{VERSION}}
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

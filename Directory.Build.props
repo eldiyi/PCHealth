@@ -1,0 +1,15 @@
+<Project>
+  <!-- Común a todos los proyectos: versión y datos del producto. CI pasa -p:Version=… desde la etiqueta vX.Y.Z. -->
+  <PropertyGroup>
+    <Version Condition="'$(Version)' == ''">0.14.0</Version>
+    <Product>PCHealth</Product>
+    <Company>PCHealth</Company>
+    <Copyright>© 2026 PCHealth</Copyright>
+    <!-- Repositorio de GitHub (propietario/nombre) donde buscar versiones nuevas. Vacío: no se comprueba. -->
+    <PCHealthRepository Condition="'$(PCHealthRepository)' == ''"></PCHealthRepository>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="PCHealthRepository" Value="$(PCHealthRepository)" />
+  </ItemGroup>
+</Project>

@@ -39,7 +39,11 @@ public partial class App : Application
         var scan = Arg("--escanear");
         var capture = Arg("--captura");
 
-        if (capture is null) window.EnableTray();
+        if (capture is null)
+        {
+            window.EnableTray();
+            if (window.DataContext is ViewModels.MainViewModel main) _ = main.CheckForUpdatesAsync();
+        }
         await window.StartupAsync(tab, scan);
         if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
         if (tab is "sensores" && window.DataContext is ViewModels.MainViewModel svm)

@@ -3,7 +3,7 @@
 Herramienta para Windows que reúne en un solo programa la salud del hardware
 (al estilo CrystalDiskInfo) y el análisis de espacio en disco (al estilo WinDirStat).
 
-**Stack:** C# / .NET 10 (`net10.0-windows`). Solo lectura: el programa nunca escribe en los discos.
+**Stack:** C# / .NET 10 (`net10.0-windows`). Solo lectura por defecto: nada se borra ni se cambia salvo que actives el modo de acciones, y siempre con vista previa y confirmación.
 
 ## Estructura
 
@@ -12,6 +12,10 @@ src/
   PCHealth.Core/   Lógica pura: modelos, recogida de datos (WMI, SMART…), escaneo, treemap
   PCHealth.Cli/    App de consola
   PCHealth.App/    App de escritorio (WPF, MVVM con CommunityToolkit.Mvvm)
+  PCHealth.Service/ Servicio de Windows (medición diaria y datos de administrador)
+installer/         Instalador MSI (WiX)
+packaging/winget/  Plantillas de los manifiestos de winget
+build/             publish.ps1 (portables + MSI, firma opcional) y winget.ps1
 tests/
   PCHealth.Tests/  Tests xUnit (algoritmo del treemap, parseo SMART)
 ```
@@ -28,6 +32,18 @@ dotnet run --project src/PCHealth.Cli -- espacio C:      # analizador de espacio
 ```
 
 Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la terminal como administrador.
+
+### Publicar
+
+```powershell
+./build/publish.ps1 [-Version 1.2.3] [-Repository propietario/PCHealth]
+```
+
+Deja en `artifacts/` la app y la CLI portables (un solo `.exe` autocontenido cada una) y
+`PCHealth-<versión>-x64.msi`, que instala app, CLI (en el PATH) y servicio en `%ProgramFiles%\PCHealth`.
+Con `-Repository`, la app y `pchealth version` avisan de versiones nuevas publicadas en ese repositorio.
+Al subir una etiqueta `vX.Y.Z`, GitHub Actions hace todo esto, firma si hay certificado
+(secretos `SIGNING_CERT_BASE64` y `SIGNING_CERT_PASSWORD`), genera los manifiestos de winget y crea la versión.
 
 ## Hoja de ruta
 
@@ -83,6 +99,11 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Sin ser administrador, la app y la CLI piden al servicio el SMART de los discos SATA y el registro de arranques; el historial del usuario se junta con el del servicio día a día. Sin servicio todo sigue funcionando como antes
   - `pchealth servicio estado|instalar|desinstalar [--ruta CARPETA]`: instalar (desde una consola de administrador) copia el servicio a `%ProgramFiles%\PCHealth\Servicio` y lo registra con arranque automático retrasado
   - Para probarlo sin instalar: ejecutar `PCHealth.Service.exe` como programa normal con `PCHEALTH_PIPE` y `PCHEALTH_SERVICE_DB`
-- [ ] **Fase 14** – Modo de acciones opcional y distribución (instalador, winget, CI)
+- [x] **Fase 14** – Modo de acciones opcional y distribución
+  - Modo de acciones (desactivado por defecto, casilla arriba a la derecha): enviar a la Papelera desde el mapa, vaciar cachés seguras de «Basura conocida», borrar `node_modules`, quitar o volver a poner una app en el inicio (vía `StartupApproved`, reversible) y abrir su desinstalador
+  - Cada acción enseña antes la lista, el tamaño y cómo deshacerla, y queda anotada en `%LOCALAPPDATA%\PCHealthcciones.log` (`pchealth acciones`). Al borrar no se siguen enlaces y se rechazan rutas generales
+  - Versión común en `Directory.Build.props`; `build/publish.ps1` genera portables de un solo archivo y el MSI (WiX), que registra el servicio con arranque retrasado y reinicio si falla. Si el servicio está instalado a mano, el MSI pide desinstalarlo antes
+  - Avisos de versión nueva consultando las versiones de GitHub (`pchealth version`); se puede desactivar con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealthjustes.json`
+  - Manifiestos de winget, firma opcional y GitHub Actions: compilación y tests en cada push y publicación en cada etiqueta
 
 Detalle de cada fase en [docs/PLAN.md](docs/PLAN.md).

@@ -1,0 +1,71 @@
+name: Publicar versión
+
+# Al subir una etiqueta vX.Y.Z: tests, portables, MSI (firmados si hay certificado),
+# manifiestos de winget y una versión de GitHub con todo adjunto.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      HAS_CERT: ${{ secrets.SIGNING_CERT_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Versión de la etiqueta
+        id: version
+        shell: pwsh
+        run: '"value=$("${{ github.ref_name }}".TrimStart("v"))" >> $env:GITHUB_OUTPUT'
+
+      - name: Tests
+        run: dotnet test tests/PCHealth.Tests -c Release -nologo
+
+      # Firma opcional: secretos SIGNING_CERT_BASE64 (el .pfx en base64) y SIGNING_CERT_PASSWORD.
+      - name: Certificado de firma
+        if: env.HAS_CERT == 'true'
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "firma.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String("${{ secrets.SIGNING_CERT_BASE64 }}"))
+          "PCHEALTH_CERT_PATH=$pfx" >> $env:GITHUB_ENV
+
+      - name: Publicar
+        shell: pwsh
+        env:
+          PCHEALTH_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: ./build/publish.ps1 -Version ${{ steps.version.outputs.value }} -Repository ${{ github.repository }}
+
+      - name: Manifiestos de winget
+        shell: pwsh
+        run: ./build/winget.ps1 -Version ${{ steps.version.outputs.value }} -Repository ${{ github.repository }}
+
+      - name: Quitar el certificado
+        if: always() && env.HAS_CERT == 'true'
+        shell: pwsh
+        run: Remove-Item -Force $env:PCHEALTH_CERT_PATH -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pchealth-${{ steps.version.outputs.value }}
+          path: |
+            artifacts/*.msi
+            artifacts/portable/*.exe
+            artifacts/winget/**
+
+      - name: Crear la versión en GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.value }}"
+          Compress-Archive -Path "artifacts/winget/$v/*" -DestinationPath "artifacts/winget-$v.zip"
+          gh release create "${{ github.ref_name }}" --title "PCHealth $v" --generate-notes `
+            "artifacts/PCHealth-$v-x64.msi" "artifacts/portable/PCHealth-$v-portable.exe" "artifacts/portable/pchealth.exe" "artifacts/winget-$v.zip"
