@@ -54,7 +54,11 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Electron, CEF, Qt WebEngine y NW.js en Archivos de programa, AppData, Steam, Epic y juegos de la Store
   - Versión de Chromium y antigüedad estimada, procesos y RAM, arranque con Windows y alternativas web
   - Pestaña «Navegadores escondidos» y comprobación en el diagnóstico; las versiones se cachean en `%LOCALAPPDATA%\PCHealth`
-- [ ] **Fase 8** – Rendimiento oculto: arranque, runtimes duplicados, WHEA/BSOD, batería…
+- [x] **Fase 8** – Rendimiento oculto: arranque, runtimes duplicados, WHEA/BSOD, batería…
+  - Pantallazos azules (código explicado y minivolcado) y apagados bruscos; errores WHEA por componente
+  - Tiempo de arranque y culpables (administrador), programas al iniciar sesión y tareas programadas frecuentes
+  - Aplicaciones que fallan, runtimes sin soporte o repetidos, desgaste de batería, controlador de la gráfica
+  - Opciones de Windows (plan de energía, integridad de memoria, Modo juego, HAGS) solo como información
 - [ ] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT
 - [ ] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe
 - [ ] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)

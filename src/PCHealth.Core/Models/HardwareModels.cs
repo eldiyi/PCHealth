@@ -54,7 +54,8 @@ public sealed record MemoryModuleInfo(
 public sealed record GpuInfo(
     string Name,
     string DriverVersion,
-    ulong? AdapterRamBytes);
+    ulong? AdapterRamBytes,
+    DateTime? DriverDate = null);
 
 public enum DiskMediaType { Unknown, HDD, SSD, SCM }
 

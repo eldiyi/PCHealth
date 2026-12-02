@@ -96,14 +96,14 @@ public sealed class InventoryCollector
     private List<GpuInfo> GetGpus()
     {
         var vramByName = GpuMemoryReader.ReadDedicatedMemory();
-        return Query(CimV2, "SELECT Name, DriverVersion, AdapterRAM FROM Win32_VideoController", _errors)
+        return Query(CimV2, "SELECT Name, DriverVersion, DriverDate, AdapterRAM FROM Win32_VideoController", _errors)
             .Select(g =>
             {
                 var name = g.Str("Name");
                 // AdapterRAM es uint32 y se satura en 4 GB: preferimos el valor de 64 bits del registro.
                 ulong? ram = vramByName.TryGetValue(name, out var r64) && r64 > 0 ? r64
                     : g.U64("AdapterRAM") is > 0 and var r32 ? r32 : null;
-                return new GpuInfo(name, g.Str("DriverVersion"), ram);
+                return new GpuInfo(name, g.Str("DriverVersion"), ram, WmiHelper.Date(g, "DriverDate"));
             })
             .ToList();
     }

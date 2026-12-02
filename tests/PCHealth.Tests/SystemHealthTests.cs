@@ -1,0 +1,366 @@
+using PCHealth.Core.Apps;
+using PCHealth.Core.Diagnostics;
+using PCHealth.Core.Diagnostics.Checks;
+using PCHealth.Core.Models;
+using PCHealth.Core.SystemHealth;
+
+namespace PCHealth.Tests;
+
+public class SystemHealthTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 2);
+
+    private static string Event(string provider, int id, string time, string data, int level = 4) => $"""
+        <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+          <System>
+            <Provider Name="{provider}" />
+            <EventID>{id}</EventID>
+            <Level>{level}</Level>
+            <TimeCreated SystemTime="{time}" />
+          </System>
+          {data}
+        </Event>
+        """;
+
+    private static readonly string BugcheckWer = Event(CrashAnalysis.WerProvider, 1001, "2026-09-21T18:03:10.000Z", """
+        <EventData>
+          <Data Name="param1">0x00000116 (0xffffb70b4c2d8010, 0xfffff8056e1a2b10, 0xffffffffc000009a, 0x0000000000000004)</Data>
+          <Data Name="param2">C:\WINDOWS\Minidump\092126-22625-01.dmp</Data>
+          <Data Name="param3">1f2e3d4c-0000-0000-0000-000000000000</Data>
+        </EventData>
+        """);
+
+    private static string KernelPower(string time, long bugcheck, long powerButton = 0) =>
+        Event(CrashAnalysis.KernelPowerProvider, 41, time, $"""
+        <EventData>
+          <Data Name="BugcheckCode">{bugcheck}</Data>
+          <Data Name="BugcheckParameter1">0x0</Data>
+          <Data Name="SleepInProgress">0</Data>
+          <Data Name="PowerButtonTimestamp">{powerButton}</Data>
+        </EventData>
+        """, level: 1);
+
+    // ------------------------------------------------------------ eventos
+
+    [Fact]
+    public void Parse_ReadsSystemFieldsAndNamedData()
+    {
+        var e = EventLogSource.Parse(BugcheckWer);
+        Assert.Equal(1001, e.Id);
+        Assert.Equal(CrashAnalysis.WerProvider, e.Provider);
+        Assert.Equal(new DateTime(2026, 9, 21, 18, 3, 10, DateTimeKind.Utc).ToLocalTime(), e.Time);
+        Assert.Equal(@"C:\WINDOWS\Minidump\092126-22625-01.dmp", e.Get("param2"));
+        Assert.Null(e.Get("nope"));
+    }
+
+    [Fact]
+    public void Parse_UnnamedDataAndUserData()
+    {
+        var unnamed = EventLogSource.Parse(Event("X", 1, "2026-01-01T00:00:00Z", "<EventData><Data>a</Data><Data>0x10</Data></EventData>"));
+        Assert.Equal("a", unnamed.Get("Data0"));
+        Assert.Equal(16, unnamed.GetLong("Data1"));
+
+        var user = EventLogSource.Parse(Event("X", 1, "2026-01-01T00:00:00Z",
+            "<UserData><Info xmlns=\"urn:x\"><Count>42</Count></Info></UserData>"));
+        Assert.Equal(42, user.GetLong("Count"));
+    }
+
+    [Theory]
+    [InlineData("0x00000116 (0xffff, 0x0)", 0x116u)]
+    [InlineData("0x0000009f", 0x9Fu)]
+    [InlineData("124", 0x124u)]
+    [InlineData("0x00000000", null)]
+    [InlineData("", null)]
+    public void ParseBugcheck(string text, uint? expected) => Assert.Equal(expected, CrashAnalysis.ParseBugcheck(text));
+
+    [Fact]
+    public void Crashes_DedupeKernelPowerAgainstWer_AndSeparateShutdowns()
+    {
+        var events = new[]
+        {
+            BugcheckWer,
+            KernelPower("2026-09-21T17:58:00.000Z", 278),        // el mismo 0x116: no se cuenta dos veces
+            KernelPower("2026-10-02T10:00:00.000Z", 0x9F),       // pantallazo solo registrado como 41
+            KernelPower("2026-11-01T10:00:00.000Z", 0),          // corte de luz
+            KernelPower("2026-11-05T10:00:00.000Z", 0, 133000),  // botón de encendido mantenido
+        }.Select(EventLogSource.Parse);
+
+        var h = CrashAnalysis.Analyze(events);
+
+        Assert.Equal(2, h.BlueScreens.Count);
+        Assert.Equal(0x9Fu, h.BlueScreens[0].Code);            // más reciente primero
+        Assert.Equal(0x116u, h.BlueScreens[1].Code);
+        Assert.NotNull(h.BlueScreens[1].DumpPath);
+        Assert.True(h.BlueScreens[1].Stop.IsGraphics);
+        Assert.Equal(2, h.Shutdowns.Count);
+        Assert.True(h.Shutdowns[0].PowerButtonPressed);
+        Assert.False(h.Shutdowns[1].PowerButtonPressed);
+    }
+
+    [Fact]
+    public void StopCodes_UnknownCodeStillHasAdvice()
+    {
+        var s = StopCodes.Lookup(0xDEAD);
+        Assert.Equal("0xDEAD", s.Hex);
+        Assert.False(string.IsNullOrWhiteSpace(s.Advice));
+        Assert.Equal("VIDEO_TDR_FAILURE", StopCodes.Lookup(0x116).Name);
+    }
+
+    [Fact]
+    public void Whea_GroupsByComponentAndSeparatesFatal()
+    {
+        var events = new[]
+        {
+            Event(WheaAnalysis.Provider, 17, "2026-11-01T00:00:00Z", "<EventData><Data Name=\"ErrorSource\">4</Data></EventData>", level: 3),
+            Event(WheaAnalysis.Provider, 17, "2026-11-02T00:00:00Z", "<EventData/>", level: 3),
+            Event(WheaAnalysis.Provider, 18, "2026-11-03T00:00:00Z", "<EventData/>", level: 2),
+            Event(WheaAnalysis.Provider, 47, "2026-11-04T00:00:00Z", "<EventData/>", level: 3),
+            Event("Otro", 17, "2026-11-04T00:00:00Z", "<EventData/>", level: 3),
+        }.Select(EventLogSource.Parse);
+
+        var s = WheaAnalysis.Analyze(events);
+
+        Assert.Equal(["Procesador", "PCI Express", "Memoria"], s.Select(x => x.Component));
+        Assert.Equal(1, s[0].Fatal);
+        Assert.Equal(2, s[1].Corrected);
+
+        var findings = WheaCheck.Evaluate(s).ToList();
+        Assert.Equal(Severity.Critical, findings.Single(f => f.Title.Contains("Procesador")).Severity);
+        Assert.Equal(Severity.Suggestion, findings.Single(f => f.Title.Contains("PCI")).Severity);
+    }
+
+    [Fact]
+    public void Boot_ParsesBootsAndAggregatesCulprits()
+    {
+        var events = new[]
+        {
+            Event("Microsoft-Windows-Diagnostics-Performance", 100, "2026-11-20T08:00:00Z",
+                "<EventData><Data Name=\"BootTime\">72000</Data><Data Name=\"MainPathBootTime\">45000</Data><Data Name=\"BootPostBootTime\">27000</Data></EventData>"),
+            Event("Microsoft-Windows-Diagnostics-Performance", 100, "2026-11-10T08:00:00Z",
+                "<EventData><Data Name=\"BootTime\">40000</Data><Data Name=\"MainPathBootTime\">25000</Data><Data Name=\"BootPostBootTime\">15000</Data></EventData>"),
+            Event("Microsoft-Windows-Diagnostics-Performance", 101, "2026-11-20T08:00:00Z",
+                "<EventData><Data Name=\"Name\">upd.exe</Data><Data Name=\"FriendlyName\">Updater</Data><Data Name=\"DegradationTime\">3000</Data></EventData>"),
+            Event("Microsoft-Windows-Diagnostics-Performance", 101, "2026-11-10T08:00:00Z",
+                "<EventData><Data Name=\"Name\">upd.exe</Data><Data Name=\"FriendlyName\">Updater</Data><Data Name=\"DegradationTime\">2500</Data></EventData>"),
+            Event("Microsoft-Windows-Diagnostics-Performance", 103, "2026-11-10T08:00:00Z",
+                "<EventData><Data Name=\"Name\">SlowSvc</Data><Data Name=\"FriendlyName\"></Data><Data Name=\"DegradationTime\">500</Data></EventData>"),
+        }.Select(EventLogSource.Parse);
+
+        var boot = BootAnalysis.Analyze(events);
+
+        Assert.Equal(45000, boot.Latest!.MainPathMs);
+        var updater = boot.Culprits[0];
+        Assert.Equal(("Aplicación", "Updater", 2, 5500L), (updater.Kind, updater.Name, updater.Count, updater.DegradationMs));
+        Assert.Equal("SlowSvc", boot.Culprits[1].Name);
+
+        var findings = BootPerformanceCheck.Evaluate(boot).ToList();
+        Assert.Equal(Severity.Suggestion, findings.Single(f => f.CheckId == "boot.slow").Severity); // 45 s: entre 30 y 60
+        var culprits = findings.Single(f => f.CheckId == "boot.culprits");
+        Assert.Contains("Updater", culprits.Title);
+        Assert.DoesNotContain("SlowSvc", culprits.Subject);
+    }
+
+    // ------------------------------------------------------------ fiabilidad
+
+    [Fact]
+    public void Reliability_GroupsCaseInsensitiveAndSkipsSystemHosts()
+    {
+        var t = new DateTime(2026, 11, 1);
+        var apps = ReliabilityAnalysis.Analyze([
+            ("Game.exe", 1000, t), ("game.exe", 1000, t.AddDays(1)), ("Game.exe", 1002, t.AddDays(2)),
+            ("dllhost.exe", 1002, t), ("dllhost.exe", 1002, t), ("dllhost.exe", 1002, t),
+            ("Other.exe", 1000, t), ("", 1000, t),
+        ]);
+
+        var game = apps.First(a => a.App.Equals("Game.exe", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal((2, 1, t.AddDays(2)), (game.Crashes, game.Hangs, game.Last));
+        Assert.DoesNotContain(apps, a => a.App == "");
+
+        var f = Assert.Single(ReliabilityCheck.Evaluate(apps));
+        Assert.Contains("Game.exe", f.Title);
+        Assert.DoesNotContain("dllhost", f.Subject);
+    }
+
+    // ------------------------------------------------------------ batería
+
+    [Theory]
+    [InlineData(50000, 50000, 0)]
+    [InlineData(50000, 40000, 20)]
+    [InlineData(50000, 27500, 45)]
+    [InlineData(50000, 60000, 0)]   // algunas baterías nuevas marcan más que la de diseño
+    [InlineData(0, 40000, 0)]
+    public void Battery_Wear(long design, long full, double expected)
+        => Assert.Equal(expected, new BatteryHealth("B", design, full, null).WearPercent, 3);
+
+    [Fact]
+    public void Battery_Severity()
+    {
+        Assert.Empty(BatteryCheck.Evaluate([new BatteryHealth("B", 50000, 45000, 100)]));
+        Assert.Equal(Severity.Suggestion, BatteryCheck.Evaluate([new BatteryHealth("B", 50000, 37000, 300)]).Single().Severity);
+        Assert.Equal(Severity.Warning, BatteryCheck.Evaluate([new BatteryHealth("B", 50000, 25000, null)]).Single().Severity);
+    }
+
+    // ------------------------------------------------------------ runtimes
+
+    [Theory]
+    [InlineData("Python 3.8.10 (64-bit)", "3.8.10", "Python", "2024-10-07")]
+    [InlineData("Python 3.12.4 (64-bit)", "3.12.4", "Python", "2028-10-31")]
+    [InlineData("Node.js", "18.20.1", "Node.js", "2025-04-30")]
+    [InlineData("Node.js", "24.1.0", "Node.js", "2028-04-30")]
+    [InlineData("Microsoft Visual C++ 2010  x64 Redistributable - 10.0.40219", "10.0.40219", "Visual C++", null)]
+    [InlineData("Eclipse Temurin JDK with Hotspot 17.0.9+9 (x64)", "17.0.9.9", "Java", null)]
+    public void Runtimes_Classify(string name, string version, string family, string? eos)
+    {
+        var r = RuntimeInventory.Classify(name, version, 1000)!;
+        Assert.Equal(family, r.Family);
+        Assert.Equal(eos is null ? null : DateOnly.Parse(eos), r.EndOfSupport);
+    }
+
+    [Fact]
+    public void Runtimes_IgnoresOtherApps()
+    {
+        Assert.Null(RuntimeInventory.Classify("Pythonista Notes", "1.0", null));
+        Assert.Null(RuntimeInventory.Classify("Google Chrome", "130.0", null));
+    }
+
+    [Fact]
+    public void RuntimesCheck_UnsupportedAndDuplicated()
+    {
+        var runtimes = new[]
+        {
+            new RuntimeInstall("Python", "Python 3.8.10", "3.8", 100 * 1024 * 1024, new DateOnly(2024, 10, 7)),
+            new RuntimeInstall("Python", "Python 3.12.4", "3.12", 100 * 1024 * 1024, new DateOnly(2028, 10, 31)),
+            new RuntimeInstall(".NET", ".NET Runtime 6.0.36", "6.0.36", 70 * 1024 * 1024, new DateOnly(2024, 11, 12)),
+            new RuntimeInstall(".NET", ".NET Runtime 8.0.11", "8.0.11", 70 * 1024 * 1024, new DateOnly(2026, 11, 10)),
+            new RuntimeInstall("Visual C++", "VC++ 2008", "9.0", null, null),
+        };
+
+        var f = RuntimesCheck.Evaluate(runtimes, Today).ToList();
+
+        var unsupported = f.Single(x => x.CheckId == "apps.runtimes.unsupported");
+        Assert.Contains("Python 3.8.10", unsupported.Subject);
+        Assert.Contains(".NET Runtime 6.0.36", unsupported.Subject);
+        Assert.Contains(".NET Runtime 8.0.11", unsupported.Subject); // fin de soporte el 10 nov 2026
+        Assert.Equal(240UL * 1024 * 1024, unsupported.Impact!.DiskBytes);
+        Assert.Contains("Python", f.Single(x => x.CheckId == "apps.runtimes.duplicated").Title); // .NET duplicado es normal
+    }
+
+    // ------------------------------------------------------------ tareas y arranque
+
+    private const string TaskXml = """
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <RegistrationInfo><Author>Contoso Ltd</Author></RegistrationInfo>
+          <Triggers>
+            <LogonTrigger><Enabled>true</Enabled></LogonTrigger>
+            <TimeTrigger>
+              <Repetition><Interval>PT1H</Interval></Repetition>
+              <StartBoundary>2026-01-01T00:00:00</StartBoundary>
+            </TimeTrigger>
+            <BootTrigger><Enabled>false</Enabled></BootTrigger>
+            <DailyTrigger><Repetition><Interval>PT30M</Interval></Repetition></DailyTrigger>
+          </Triggers>
+          <Actions Context="Author">
+            <Exec><Command>"C:\Program Files\Contoso\update.exe"</Command><Arguments>/check</Arguments></Exec>
+          </Actions>
+        </Task>
+        """;
+
+    [Fact]
+    public void Task_Parse()
+    {
+        var t = ScheduledTaskReader.Parse(@"\ContosoUpdate S-1-5-21-111-222-333-1001", TaskXml.Replace("UTF-16", "UTF-8"));
+        Assert.Equal("ContosoUpdate", t.Name);
+        Assert.Equal("ContosoUpdate (Contoso Ltd)", t.DisplayName);
+        Assert.Equal("\"C:\\Program Files\\Contoso\\update.exe\"", t.Command);
+        Assert.True(t.AtLogon);
+        Assert.False(t.AtBoot);                       // el disparador de arranque está desactivado
+        Assert.Equal(TimeSpan.FromMinutes(30), t.RepeatEvery);
+    }
+
+    [Theory]
+    [InlineData(@"\OneDrive Standalone Update Task-S-1-5-21-1-2-3-1001", "OneDrive Standalone Update Task")]
+    [InlineData(@"\Vendor\Updater{8A1B2C3D-0000-1111-2222-333344445555}", "Updater")]
+    [InlineData(@"\GoogleUpdateTaskMachineUA", "GoogleUpdateTaskMachineUA")]
+    public void Task_CleanName(string path, string expected) => Assert.Equal(expected, ScheduledTaskReader.CleanName(path));
+
+    [Theory]
+    [InlineData("electron.app.The iTero Coach", "The iTero Coach")]
+    [InlineData("com.overwolf.curseforge", "curseforge")]
+    [InlineData("Discord", "Discord")]
+    [InlineData("Microsoft.Lists", "Microsoft.Lists")]
+    public void Startup_FriendlyName(string raw, string expected) => Assert.Equal(expected, StartupCheck.FriendlyName(raw));
+
+    [Fact]
+    public void StartupCheck_CountsEnabledAndLogonTasks()
+    {
+        AutostartEntry Auto(string n, bool on = true) => new(n, n + ".exe", null, "Run", on);
+        var tasks = new[]
+        {
+            new ScheduledTaskInfo(@"\A", "A", "Acme", "a.exe", true, false, null),
+            new ScheduledTaskInfo(@"\B", "B", null, "b.exe", false, false, TimeSpan.FromMinutes(15)),
+        };
+
+        var few = StartupCheck.Evaluate(new StartupData([Auto("Discord"), Auto("Off", on: false)], tasks)).ToList();
+        var programs = few.Single(f => f.CheckId == "boot.startup.programs");
+        Assert.Equal(Severity.Info, programs.Severity);
+        Assert.Equal("Discord, A (Acme)", programs.Subject);
+        Assert.Contains("B (cada 15 min)", few.Single(f => f.CheckId == "boot.startup.frequent-tasks").Subject);
+
+        var many = StartupCheck.Evaluate(new StartupData(Enumerable.Range(0, 13).Select(i => Auto($"App{i}")).ToList(), [])).ToList();
+        Assert.Equal(Severity.Suggestion, many.Single().Severity);
+    }
+
+    // ------------------------------------------------------------ opciones y controladores
+
+    [Fact]
+    public void Settings_PowerSaverOnlyOnDesktops()
+    {
+        var saver = new WindowsSettings(true, false, PowerPlanKind.PowerSaver, "Ahorro de energía", null, null);
+        Assert.Single(WindowsSettingsCheck.Evaluate(new SettingsData(saver, HasBattery: false)), f => f.Severity == Severity.Suggestion);
+        Assert.Empty(WindowsSettingsCheck.Evaluate(new SettingsData(saver, HasBattery: true)));
+
+        var hvci = new WindowsSettings(true, true, PowerPlanKind.Balanced, null, false, false);
+        var f = WindowsSettingsCheck.Evaluate(new SettingsData(hvci, false)).ToList();
+        Assert.All(f, x => Assert.Equal(Severity.Info, x.Severity)); // nunca se recomienda desactivar VBS
+        Assert.Equal(["system.settings.hvci", "system.settings.game-mode", "system.settings.hags"], f.Select(x => x.CheckId));
+
+        Assert.Equal(PowerPlanKind.Balanced, WindowsSettingsReader.KindOf(Guid.Parse("381b4222-f694-41f0-9685-ff5bb260df2e")));
+    }
+
+    [Fact]
+    public void GpuDriver_OldAndMissing()
+    {
+        var gpus = new[]
+        {
+            new GpuInfo("NVIDIA GeForce GTX 1060", "31.0.15.1694", null, new DateTime(2024, 6, 1)),
+            new GpuInfo("AMD Radeon RX 9060 XT", "32.0.32029.2010", null, new DateTime(2026, 11, 18)),
+            new GpuInfo("Microsoft Basic Display Adapter", "10.0.26100.1", null, new DateTime(2006, 6, 21)),
+        };
+
+        var f = GpuDriverCheck.Evaluate(gpus, Today).ToList();
+
+        Assert.Equal(2, f.Count);
+        Assert.Equal("El controlador de la gráfica es de hace 2,5 años", f[0].Title);
+        Assert.Equal(Severity.Warning, f[1].Severity);
+    }
+
+    [Fact]
+    public void CrashCheck_MentionsGpuDriverForGraphicsCodes()
+    {
+        var history = new CrashHistory(
+            [new BlueScreen(new DateTime(2026, 9, 21), 0x116, @"C:\WINDOWS\Minidump\a.dmp")],
+            [new UnexpectedShutdown(new DateTime(2026, 11, 1), false)]);
+        var gpus = new[] { new GpuInfo("AMD Radeon RX 9060 XT", "32.0.32029.2010", null, new DateTime(2026, 11, 18)) };
+
+        var f = CrashCheck.Evaluate(history, gpus).ToList();
+
+        Assert.Equal(Severity.Warning, f[0].Severity);
+        Assert.Contains("32.0.32029.2010", f[0].HowToFix);
+        Assert.Contains(@"a.dmp", f[0].HowToFix);
+        Assert.Equal(Severity.Info, f[1].Severity);
+
+        var three = new CrashHistory(Enumerable.Range(0, 3).Select(i => new BlueScreen(new DateTime(2026, 10, 1 + i), 0x9F, null)).ToList(), []);
+        Assert.Equal(Severity.Critical, CrashCheck.Evaluate(three, []).Single().Severity);
+    }
+}

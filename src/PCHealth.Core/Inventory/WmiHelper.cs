@@ -35,6 +35,19 @@ internal static class WmiHelper
     public static int I32(this ManagementBaseObject o, string prop)
         => o[prop] is { } v ? Convert.ToInt32(v) : 0;
 
+    /// <summary>Fecha en formato CIM ("20261118000000.000000-000"), o null.</summary>
+    public static DateTime? Date(this ManagementBaseObject o, string prop)
+    {
+        try
+        {
+            return o[prop] is string { Length: >= 14 } v ? ManagementDateTimeConverter.ToDateTime(v) : null;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
     public static int? NullableI32(this ManagementBaseObject o, string prop)
         => o[prop] is { } v ? Convert.ToInt32(v) : null;
 }

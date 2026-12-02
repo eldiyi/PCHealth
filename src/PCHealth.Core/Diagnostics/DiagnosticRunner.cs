@@ -39,6 +39,15 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         new Checks.PcieLinkCheck(),
         new Checks.MemoryCheck(),
         new Checks.EmbeddedChromiumCheck(),
+        new Checks.CrashCheck(),
+        new Checks.WheaCheck(),
+        new Checks.BootPerformanceCheck(),
+        new Checks.StartupCheck(),
+        new Checks.ReliabilityCheck(),
+        new Checks.RuntimesCheck(),
+        new Checks.BatteryCheck(),
+        new Checks.WindowsSettingsCheck(),
+        new Checks.GpuDriverCheck(),
     ];
 
     public static DiagnosticRunner CreateDefault() => new(DefaultChecks);
