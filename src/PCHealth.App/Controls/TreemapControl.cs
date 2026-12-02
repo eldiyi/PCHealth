@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Windows;
+using System.Windows.Media.Animation;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -49,7 +51,7 @@ public sealed class TreemapControl : FrameworkElement
 
     public static readonly DependencyProperty RootProperty = DependencyProperty.Register(
         nameof(Root), typeof(FsNode), typeof(TreemapControl),
-        new PropertyMetadata(null, (d, _) => ((TreemapControl)d).QueueRebuild()));
+        new PropertyMetadata(null, (d, e) => ((TreemapControl)d).OnRootChanged(e.OldValue as FsNode, e.NewValue as FsNode)));
 
     public FsNode? Root
     {
@@ -94,8 +96,11 @@ public sealed class TreemapControl : FrameworkElement
     /// <summary>Clic sobre un elemento (archivo o carpeta demasiado pequeña para subdividirse).</summary>
     public event EventHandler<FsNode>? NodeClicked;
 
-    /// <summary>Clic derecho: volver a la carpeta padre.</summary>
+    /// <summary>Volver a la carpeta padre (la tecla Retroceso y el menú contextual lo piden desde fuera).</summary>
     public event EventHandler? ZoomOutRequested;
+
+    /// <summary>Pide subir un nivel, igual que el botón «Subir».</summary>
+    public void RequestZoomOut() => ZoomOutRequested?.Invoke(this, EventArgs.Empty);
 
     // ---------------- Árbol visual ----------------
 
@@ -141,9 +146,117 @@ public sealed class TreemapControl : FrameworkElement
         {
             var bounds = new RectD(0, 0, ActualWidth, ActualHeight);
             if (Root is { Size: > 0 } root && bounds.Area > 0)
+            {
                 _rootCell = Build(dc, root, bounds, isRoot: true);
+                DrawLabels(dc, _rootCell);
+            }
         }
         DrawOverlay();
+        StartZoomAnimation();
+    }
+
+    // ---------------- Nombres sobre los rectángulos grandes ----------------
+
+    private const double LabelMinWidth = 70, LabelMinHeight = 20;
+    private static readonly Typeface LabelFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly Brush LabelShadow = Freeze(new SolidColorBrush(Color.FromArgb(0x8C, 0, 0, 0)));
+
+    private static Brush Freeze(Brush b)
+    {
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>
+    /// Escribe el nombre de las carpetas del primer nivel y de los archivos grandes,
+    /// recortado a su rectángulo, sobre una franja oscura para que se lea con cualquier color.
+    /// </summary>
+    private void DrawLabels(DrawingContext dc, Cell root)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        void Walk(Cell cell, int depth)
+        {
+            if (cell.Children is { } children)
+            {
+                foreach (var c in children) Walk(c, depth + 1);
+                // Etiqueta de carpeta solo en el primer nivel: más abajo el mapa se llena de texto.
+                if (depth != 1) return;
+            }
+            else if (depth == 0) return;
+
+            var r = cell.Rect;
+            var isFolder = cell.Children is not null;
+            // Los archivos necesitan más sitio y van abajo, para no pisar el nombre de su carpeta.
+            if (r.Width < (isFolder ? LabelMinWidth : 110) || r.Height < (isFolder ? LabelMinHeight : 44)) return;
+            var size = Math.Clamp(Math.Min(r.Width / 12, r.Height / 3), 10, 13);
+            var text = new FormattedText(cell.Node.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                LabelFace, size, Brushes.White, dpi)
+            {
+                MaxTextWidth = Math.Max(1, r.Width - 8),
+                MaxLineCount = 1,
+                Trimming = TextTrimming.CharacterEllipsis,
+            };
+            var top = isFolder ? r.Y + 1 : r.Y + r.Height - text.Height - 3;
+            var band = new Rect(r.X + 1, top, Math.Min(r.Width - 2, text.Width + 8), Math.Min(r.Height - 2, text.Height + 2));
+            dc.PushClip(new RectangleGeometry(ToRect(r)));
+            dc.DrawRectangle(LabelShadow, null, band);
+            dc.DrawText(text, new Point(r.X + 4, top + 1));
+            dc.Pop();
+        }
+        Walk(root, 0);
+    }
+
+    // ---------------- Animación de zoom (≈150 ms) ----------------
+
+    private Rect? _zoomFrom;      // al entrar: dónde estaba la carpeta en el mapa anterior
+    private FsNode? _zoomOutFrom; // al salir: la carpeta de la que venimos, que ahora es un hijo
+
+    private void OnRootChanged(FsNode? oldRoot, FsNode? newRoot)
+    {
+        _zoomFrom = null;
+        _zoomOutFrom = null;
+        if (oldRoot is not null && newRoot is not null && ActualWidth > 0)
+        {
+            if (_rects.TryGetValue(newRoot, out var r) && !ReferenceEquals(newRoot, oldRoot)) _zoomFrom = ToRect(r);
+            else if (ReferenceEquals(oldRoot.Parent, newRoot)) _zoomOutFrom = oldRoot;
+        }
+        QueueRebuild();
+    }
+
+    private void StartZoomAnimation()
+    {
+        Rect? from = _zoomFrom, to = null;
+        if (_zoomOutFrom is { } child && _rects.TryGetValue(child, out var cr)) to = ToRect(cr);
+        _zoomFrom = null;
+        _zoomOutFrom = null;
+        if (from is null && to is null) return;
+
+        double W = ActualWidth, H = ActualHeight;
+        // Escala y centro de forma que el mapa nuevo empiece ocupando el rectángulo "from"
+        // (al entrar) o con el rectángulo "to" ampliado a toda la superficie (al salir).
+        double sx, sy, cx, cy;
+        if (from is { } f)
+        {
+            sx = f.Width / W; sy = f.Height / H;
+            cx = sx < 1 ? f.X / (1 - sx) : 0; cy = sy < 1 ? f.Y / (1 - sy) : 0;
+        }
+        else
+        {
+            var t = to!.Value;
+            if (t.Width < 1 || t.Height < 1) return;
+            sx = W / t.Width; sy = H / t.Height;
+            cx = sx > 1 ? -t.X * sx / (1 - sx) : 0; cy = sy > 1 ? -t.Y * sy / (1 - sy) : 0;
+        }
+        if (Math.Abs(sx - 1) < 0.01 && Math.Abs(sy - 1) < 0.01) return;
+
+        var scale = new ScaleTransform(sx, sy, cx, cy);
+        RenderTransform = scale;
+        var duration = new Duration(TimeSpan.FromMilliseconds(150));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var ax = new DoubleAnimation(1, duration) { EasingFunction = ease };
+        ax.Completed += (_, _) => RenderTransform = Transform.Identity;
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, ax);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, duration) { EasingFunction = ease });
     }
 
     private Cell Build(DrawingContext dc, FsNode node, RectD r, bool isRoot)
@@ -273,10 +386,11 @@ public sealed class TreemapControl : FrameworkElement
         e.Handled = true;
     }
 
-    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    /// <summary>Clic derecho: selecciona el elemento; el menú contextual (definido en el XAML) actúa sobre él.</summary>
+    protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
     {
-        base.OnMouseRightButtonUp(e);
-        ZoomOutRequested?.Invoke(this, EventArgs.Empty);
-        e.Handled = true;
+        base.OnMouseRightButtonDown(e);
+        var path = PathAt(e.GetPosition(this));
+        if (path.Count > 0) SelectedNode = path[^1].Node;
     }
 }

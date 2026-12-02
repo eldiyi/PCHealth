@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 using PCHealth.App.Theme;
 using PCHealth.Core.Formatting;
 using PCHealth.Core.Models;
@@ -10,10 +11,14 @@ public sealed record InfoRow(string Label, string Value);
 
 public sealed record VolumeRow(string Name, double UsedPercent, string Detail, Brush BarBrush);
 
-public sealed record AttributeRow(string Id, string Name, byte Current, byte Worst, byte Threshold, string Raw, Brush RowBrush);
+public sealed record AttributeRow(string Id, string Name, byte Current, byte Worst, byte Threshold, string RawDecimal, string RawHex,
+    Brush RowBrush, string? Help, bool IsImportant)
+{
+    public string Tooltip => Help ?? "Atributo propio del fabricante; no tiene una interpretación estándar.";
+}
 
 /// <summary>Todo lo que la pestaña Salud muestra de un disco físico, ya formateado.</summary>
-public sealed class DiskCardViewModel
+public sealed partial class DiskCardViewModel : ObservableObject
 {
     public DiskCardViewModel(PhysicalDiskInfo disk, SmartReport? smart, IEnumerable<VolumeInfo> volumes)
     {
@@ -39,7 +44,8 @@ public sealed class DiskCardViewModel
                 HealthLevel.Bad => "Malo",
                 _ => "Desconocido",
             };
-            HealthPercent = h.HealthPercent is { } p ? $"{p} %" : "";
+            HealthPercent = h.HealthPercent is { } p ? $"{p} % de vida" : "";
+            LifePercent = h.HealthPercent ?? (h.Level == HealthLevel.Good ? 100 : -1);
             HealthBrush = Palette.Brush(Palette.ForLevel(h.Level));
             Reasons = h.Reasons;
         }
@@ -54,6 +60,7 @@ public sealed class DiskCardViewModel
                 _ => ("Desconocido", HealthLevel.Unknown),
             };
             HealthPercent = "";
+            LifePercent = -1;
             HealthBrush = Palette.Brush(Palette.ForLevel(level));
             Reasons = [];
             SmartError = $"* Estado según Windows. SMART no disponible: {smart?.Error ?? "sin datos"}";
@@ -103,7 +110,8 @@ public sealed class DiskCardViewModel
         {
             var counter = a.Id is 0x05 or 0xC5 or 0xC6 && (a.Raw & 0xFFFF_FFFF) > 0;
             var brush = a.IsFailing ? badBrush : counter ? warnBrush : Brushes.Transparent;
-            return new AttributeRow($"{a.Id:X2}", a.Name, a.Current, a.Worst, a.Threshold, a.Raw.ToString("N0"), brush);
+            return new AttributeRow($"{a.Id:X2}", a.Name, a.Current, a.Worst, a.Threshold, a.Raw.ToString("N0"), $"0x{a.Raw:X12}",
+                brush, AtaAttributeHelp.Explain(a.Id), AtaAttributeHelp.IsImportant(a.Id) || a.IsFailing || counter);
         }).ToList();
     }
 
@@ -131,5 +139,17 @@ public sealed class DiskCardViewModel
 
     public IReadOnlyList<AttributeRow> Attributes { get; }
     public bool HasAttributes => Attributes.Count > 0;
+
+    /// <summary>Vida restante para el anillo (0–100) o -1 si no se sabe.</summary>
+    public int LifePercent { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleAttributes))]
+    private bool _onlyImportant;
+
+    [ObservableProperty] private bool _rawInHex;
+
+    public IReadOnlyList<AttributeRow> VisibleAttributes =>
+        OnlyImportant ? Attributes.Where(a => a.IsImportant).ToList() : Attributes;
     public bool NoSmartData => !HasAttributes && !HasNvme;
 }

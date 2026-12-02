@@ -10,8 +10,9 @@ namespace PCHealth.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>Índices de las pestañas, en el orden del XAML.</summary>
-    public const int DiagnosticsTab = 0, HealthTab = 1, ChromiumTab = 2, SpaceTab = 3;
+    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, ChromiumTab = 3, SpaceTab = 4;
 
+    public OverviewViewModel Overview { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
     public HealthViewModel Health { get; } = new();
     public ChromiumAppsViewModel Chromium { get; } = new();
@@ -45,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject
             var chromium = LoadChromiumAsync(ctx);
             var report = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
             Diagnostics.Load(report);
+            Overview.Load(ctx, report);
             await chromium;
         }
         finally
@@ -52,6 +54,9 @@ public sealed partial class MainViewModel : ObservableObject
             IsLoading = false;
         }
     }
+
+    [RelayCommand]
+    private void GoToDiagnostics() => SelectedTab = DiagnosticsTab;
 
     private async Task LoadChromiumAsync(DiagnosticContext ctx)
     {

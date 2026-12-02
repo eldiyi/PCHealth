@@ -19,15 +19,29 @@ public partial class MainWindow : Window
         DataContext = _vm;
     }
 
+    /// <summary>Retroceso en la pestaña Espacio sube un nivel en el mapa (salvo escribiendo en un cuadro de texto).</summary>
+    protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Key == System.Windows.Input.Key.Back && _vm.SelectedTab == MainViewModel.SpaceTab &&
+            System.Windows.Input.Keyboard.FocusedElement is not TextBox and not ComboBox &&
+            _vm.Space.ZoomOutCommand.CanExecute(null))
+        {
+            _vm.Space.ZoomOut();
+            e.Handled = true;
+        }
+    }
+
     /// <summary>Carga inicial: diagnóstico y salud de los discos y, opcionalmente, un análisis de espacio.</summary>
     public async Task StartupAsync(string? tab, string? scanPath)
     {
         _vm.SelectedTab = tab?.ToLowerInvariant() switch
         {
+            "diagnostico" => MainViewModel.DiagnosticsTab,
             "salud" => MainViewModel.HealthTab,
             "navegadores" => MainViewModel.ChromiumTab,
             "espacio" => MainViewModel.SpaceTab,
-            _ => MainViewModel.DiagnosticsTab,
+            _ => MainViewModel.OverviewTab,
         };
 
         var refresh = _vm.RefreshAsync();

@@ -1,4 +1,4 @@
-﻿<Window x:Class="PCHealth.App.MainWindow"
+<Window x:Class="PCHealth.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -9,10 +9,141 @@
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="PCHealth" Width="1400" Height="900" MinWidth="1000" MinHeight="650"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="13">
 
     <TabControl Style="{StaticResource MainTabs}" SelectedIndex="{Binding SelectedTab}">
+
+        <!-- ========================== RESUMEN ========================== -->
+        <TabItem Header="Resumen">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <!-- Puntuación y exportar -->
+                    <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,12" DataContext="{Binding Diagnostics}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center"
+                                        DataContext="{Binding DataContext.Overview, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource FlatButton}" Command="{Binding CopySummaryCommand}" Margin="0,0,8,0"
+                                            ToolTip="Copia un resumen corto para pegarlo en un foro o un mensaje">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Copiar resumen"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource FlatButton}" Command="{Binding ExportHtmlCommand}" Margin="0,0,8,0"
+                                            ToolTip="Informe completo en una sola página web que se abre en cualquier navegador">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE74E;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Guardar informe"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource FlatButton}" Command="{Binding ExportMarkdownCommand}" Content="Markdown"
+                                            ToolTip="El mismo informe en texto Markdown (GitHub, Reddit, Discord…)"/>
+                                </StackPanel>
+                                <CheckBox Content="Ocultar números de serie, nombre del equipo y usuario" IsChecked="{Binding HidePrivate}"
+                                          HorizontalAlignment="Right" Margin="0,10,0,0" Foreground="{DynamicResource MutedBrush}"/>
+                                <TextBlock Text="{Binding ExportStatus}" HorizontalAlignment="Right" Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" MaxWidth="460"/>
+                            </StackPanel>
+                            <Grid DockPanel.Dock="Left" Width="96" Height="96" Margin="0,0,22,0">
+                                <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="8"/>
+                                <Ellipse Stroke="{Binding ScoreBrush}" StrokeThickness="8"
+                                         Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                            Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding Score}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{Binding ScoreBrush}"/>
+                                    <TextBlock Text="de 100" FontSize="11" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="ESTADO DEL EQUIPO" Style="{StaticResource Caption}"/>
+                                <TextBlock Text="{Binding ScoreLabel}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding ScoreBrush}"/>
+                                <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Tarjetas de estado -->
+                    <ItemsControl ItemsSource="{Binding Overview.Cards}" Margin="0,0,0,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:StatusCardRow}">
+                                <Border Style="{StaticResource Card}" Margin="0,0,10,10" Padding="16,14">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding LevelText}" Foreground="{Binding Brush}"
+                                                       FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="16"
+                                                       Foreground="{Binding Brush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="SemiBold" Margin="0,10,0,2"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="12"
+                                                   TextWrapping="Wrap" MinHeight="32"/>
+                                        <Border Height="3" CornerRadius="1.5" Background="{Binding Brush}" Margin="0,10,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Las 3 cosas que deberías hacer -->
+                    <Border Style="{StaticResource Card}" Padding="20,16">
+                        <StackPanel>
+                            <TextBlock Text="Las 3 cosas que deberías hacer" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <TextBlock Text="Analizando el equipo…" Foreground="{DynamicResource MutedBrush}"
+                                       Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Overview.HasData}" Value="True"/>
+                                                    <Condition Binding="{Binding Overview.HasActions}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Foreground="#2E9E5B" FontSize="16" Margin="0,0,10,0"/>
+                                <TextBlock Text="Nada urgente: el equipo está en buena forma." Foreground="{DynamicResource MutedBrush}"/>
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding Overview.Actions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ActionRow}">
+                                        <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,10">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="{Binding Brush}"
+                                                        VerticalAlignment="Top" Margin="0,0,14,0">
+                                                    <TextBlock Text="{Binding Number}" Foreground="White" FontWeight="Bold"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding HowToFix}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                               Foreground="{DynamicResource MutedBrush}"/>
+                                                    <TextBlock Text="{Binding Gain}" Foreground="{Binding Brush}" FontSize="12" FontWeight="SemiBold"
+                                                               Margin="0,4,0,0" Visibility="{Binding HasGain, Converter={StaticResource BoolToVis}}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Style="{StaticResource LinkButton}" Content="Ver el diagnóstico completo →" HorizontalAlignment="Left"
+                                    Margin="0,8,0,0" Command="{Binding GoToDiagnosticsCommand}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
 
         <!-- ========================== DIAGNÓSTICO ========================== -->
         <TabItem Header="Diagnóstico" DataContext="{Binding Diagnostics}">
@@ -29,39 +160,39 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
                                 Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Volver a analizar"/>
                             </StackPanel>
                         </Button>
                         <Grid DockPanel.Dock="Left" Width="96" Height="96" Margin="0,0,22,0">
-                            <Ellipse Stroke="#E9ECF1" StrokeThickness="8"/>
+                            <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="8"/>
                             <Ellipse Stroke="{Binding ScoreBrush}" StrokeThickness="8"
                                      Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock Text="{Binding Score}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center"
                                            Foreground="{Binding ScoreBrush}"
                                            Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
-                                <TextBlock Text="de 100" FontSize="11" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"
+                                <TextBlock Text="de 100" FontSize="11" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"
                                            Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
                         </Grid>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="PUNTUACIÓN DEL EQUIPO" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding ScoreLabel}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding ScoreBrush}"/>
-                            <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
 
                 <!-- Comprobaciones omitidas por falta de permisos -->
-                <Border Grid.Row="1" Background="#FFF6E0" BorderBrush="#F1D48A" BorderThickness="1" CornerRadius="8"
+                <Border Grid.Row="1" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="8"
                         Padding="14,8" Margin="0,0,0,12"
                         Visibility="{Binding HasSkipped, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="12,5"
                                 Content="Reiniciar como administrador"
                                 Command="{Binding DataContext.RestartAsAdminCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#7A5600" Text="{Binding SkippedText}"/>
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource WarnTextBrush}" Text="{Binding SkippedText}"/>
                     </DockPanel>
                 </Border>
 
@@ -77,7 +208,7 @@
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding StatusText}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                                             </Border>
-                                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                            <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="18"
                                                        Foreground="{Binding StatusBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                             <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </DockPanel>
@@ -85,7 +216,7 @@
                                         <ItemsControl ItemsSource="{Binding Findings}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type vm:FindingRow}">
-                                                    <Border BorderBrush="#EEF0F3" BorderThickness="0,1,0,0" Padding="0,8,0,4">
+                                                    <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,4">
                                                         <Expander>
                                                             <Expander.Header>
                                                                 <StackPanel>
@@ -95,7 +226,7 @@
                                                                         <Run Text="  "/>
                                                                         <Run Text="{Binding Title, Mode=OneWay}" FontWeight="SemiBold"/>
                                                                     </TextBlock>
-                                                                    <TextBlock Text="{Binding Subject}" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
+                                                                    <TextBlock Text="{Binding Subject}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
                                                                                Visibility="{Binding HasSubject, Converter={StaticResource BoolToVis}}"/>
                                                                 </StackPanel>
                                                             </Expander.Header>
@@ -119,9 +250,9 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type vm:CheckRow}">
                                                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                        <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Foreground="{Binding Brush}"
+                                                        <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" Foreground="{Binding Brush}"
                                                                    VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                        <TextBlock Text="{Binding Text}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Text}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -133,7 +264,7 @@
                     </ItemsControl>
                 </ScrollViewer>
 
-                <TextBlock Grid.Row="2" Text="Analizando el equipo…" Foreground="{StaticResource MutedBrush}" FontSize="15"
+                <TextBlock Grid.Row="2" Text="Analizando el equipo…" Foreground="{DynamicResource MutedBrush}" FontSize="15"
                            HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -188,14 +319,14 @@
                 </UniformGrid>
 
                 <!-- Aviso de permisos -->
-                <Border Grid.Row="1" Background="#FFF6E0" BorderBrush="#F1D48A" BorderThickness="1" CornerRadius="8"
+                <Border Grid.Row="1" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="8"
                         Padding="14,8" Margin="0,0,0,12"
                         Visibility="{Binding ShowAdminBanner, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="12,5"
                                 Content="Reiniciar como administrador"
                                 Command="{Binding DataContext.RestartAsAdminCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#7A5600"
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource WarnTextBrush}"
                                    Text="Sin permisos de administrador no se pueden leer los atributos SMART de los discos SATA."/>
                     </DockPanel>
                 </Border>
@@ -205,7 +336,7 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
                             Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Actualizar"/>
                         </StackPanel>
                     </Button>
@@ -223,17 +354,17 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="Bd" Background="White" BorderBrush="{StaticResource LineBrush}"
+                                            <Border x:Name="Bd" Background="{DynamicResource CardBrush}" TextElement.Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource LineBrush}"
                                                     BorderThickness="1" CornerRadius="8" Margin="0,0,10,0">
                                                 <ContentPresenter/>
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                                                     <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
                                                 </Trigger>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -260,7 +391,7 @@
                                         </DockPanel>
                                         <TextBlock Text="{Binding Model}" FontWeight="SemiBold" Margin="0,4,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="12">
+                                        <TextBlock Foreground="{DynamicResource MutedBrush}" FontSize="12">
                                             <Run Text="{Binding Letters, Mode=OneWay}"/>
                                             <Run Text=" · "/>
                                             <Run Text="{Binding Kind, Mode=OneWay}"/>
@@ -289,12 +420,19 @@
                                     <ColumnDefinition Width="10"/>
                                     <ColumnDefinition Width="110"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Background="{Binding HealthBrush}" CornerRadius="8" Padding="16,12">
-                                    <StackPanel>
-                                        <TextBlock Text="ESTADO DE SALUD" Foreground="#DDFFFFFF" FontSize="11" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding HealthLabel}" Foreground="White" FontSize="26" FontWeight="Bold"/>
-                                        <TextBlock Text="{Binding HealthPercent}" Foreground="White" FontSize="15"/>
-                                    </StackPanel>
+                                <Border Background="{Binding HealthBrush}" CornerRadius="8" Padding="14,12">
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,14,0" ToolTip="Vida restante estimada">
+                                            <controls:RingGauge Value="{Binding LifePercent}" Thickness="7" Stroke="White" Track="#40FFFFFF"/>
+                                            <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="White"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="ESTADO DE SALUD" Foreground="#DDFFFFFF" FontSize="11" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding HealthLabel}" Foreground="White" FontSize="24" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding HealthPercent}" Foreground="White" FontSize="14"/>
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Border>
                                 <Border Grid.Column="2" Background="{Binding TemperatureBrush}" CornerRadius="8" Padding="12">
                                     <StackPanel VerticalAlignment="Center">
@@ -324,14 +462,14 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type vm:InfoRow}">
                                                 <DockPanel Margin="0,3">
-                                                    <TextBlock Text="{Binding Label}" Width="120" Foreground="{StaticResource MutedBrush}"/>
+                                                    <TextBlock Text="{Binding Label}" Width="120" Foreground="{DynamicResource MutedBrush}"/>
                                                     <TextBlock Text="{Binding Value}" TextWrapping="Wrap" FontWeight="SemiBold"/>
                                                 </DockPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                     <TextBlock Text="{Binding SmartError}" TextWrapping="Wrap" Margin="0,10,0,0"
-                                               Foreground="{StaticResource MutedBrush}" FontSize="12"
+                                               Foreground="{DynamicResource MutedBrush}" FontSize="12"
                                                Visibility="{Binding HasSmartError, Converter={StaticResource BoolToVis}}"/>
                                 </StackPanel>
                             </Border>
@@ -345,14 +483,14 @@
                                             <DataTemplate DataType="{x:Type vm:VolumeRow}">
                                                 <StackPanel Margin="0,0,0,10">
                                                     <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Right" Foreground="{StaticResource MutedBrush}"
+                                                        <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource MutedBrush}"
                                                                    Text="{Binding UsedPercent, StringFormat={}{0:F0} % usado}"/>
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                                     </DockPanel>
                                                     <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="8"
-                                                                 Margin="0,4" Foreground="{Binding BarBrush}" Background="#E9ECF1"
+                                                                 Margin="0,4" Foreground="{Binding BarBrush}" Background="{DynamicResource TrackBrush}"
                                                                  BorderThickness="0"/>
-                                                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                                                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -367,28 +505,61 @@
                         <Grid>
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380"
                                         Visibility="{Binding NoSmartData, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="36"
-                                           Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center"/>
+                                <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="36"
+                                           Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock Text="Sin datos SMART" Style="{StaticResource SectionTitle}"
                                            HorizontalAlignment="Center" Margin="0,10,0,6"/>
                                 <TextBlock Text="{Binding SmartError}" TextWrapping="Wrap" TextAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}"/>
+                                           Foreground="{DynamicResource MutedBrush}"/>
                             </StackPanel>
                             <DockPanel Visibility="{Binding HasAttributes, Converter={StaticResource BoolToVis}}">
-                                <TextBlock DockPanel.Dock="Top" Text="Atributos SMART" Style="{StaticResource SectionTitle}"/>
-                                <DataGrid ItemsSource="{Binding Attributes}">
+                                <DockPanel DockPanel.Dock="Top">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                        <CheckBox Content="Solo los importantes" IsChecked="{Binding OnlyImportant}" Margin="0,0,16,0"/>
+                                        <CheckBox Content="Valor bruto en hexadecimal" IsChecked="{Binding RawInHex}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Atributos SMART" Style="{StaticResource SectionTitle}"/>
+                                </DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="Pulsa un atributo para ver qué significa." Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+                                <DataGrid ItemsSource="{Binding VisibleAttributes}" RowDetailsVisibilityMode="VisibleWhenSelected">
                                     <DataGrid.RowStyle>
                                         <Style TargetType="DataGridRow">
                                             <Setter Property="Background" Value="{Binding RowBrush}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Tooltip}"/>
                                         </Style>
                                     </DataGrid.RowStyle>
+                                    <DataGrid.RowDetailsTemplate>
+                                        <DataTemplate DataType="{x:Type vm:AttributeRow}">
+                                            <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="3,0,0,0" Margin="44,2,12,8" Padding="10,4">
+                                                <TextBlock Text="{Binding Tooltip}" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGrid.RowDetailsTemplate>
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="44"/>
                                         <DataGridTextColumn Header="ATRIBUTO" Binding="{Binding Name}" Width="*"/>
                                         <DataGridTextColumn Header="ACTUAL" Binding="{Binding Current}" Width="70"/>
                                         <DataGridTextColumn Header="PEOR" Binding="{Binding Worst}" Width="60"/>
                                         <DataGridTextColumn Header="UMBRAL" Binding="{Binding Threshold}" Width="70"/>
-                                        <DataGridTextColumn Header="VALOR BRUTO" Binding="{Binding Raw}" Width="170"/>
+                                        <DataGridTemplateColumn Header="VALOR BRUTO" Width="170">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type vm:AttributeRow}">
+                                                    <TextBlock VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="{Binding RawDecimal}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding DataContext.RawInHex, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True">
+                                                                        <Setter Property="Text" Value="{Binding RawHex}"/>
+                                                                        <Setter Property="FontFamily" Value="Consolas"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </DockPanel>
@@ -398,10 +569,10 @@
                                 <ItemsControl ItemsSource="{Binding NvmeRows}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:InfoRow}">
-                                            <Border BorderBrush="#EEF0F3" BorderThickness="0,0,0,1" Padding="0,7">
+                                            <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,0,0,1" Padding="0,7">
                                                 <DockPanel>
                                                     <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold"/>
-                                                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}"/>
+                                                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}"/>
                                                 </DockPanel>
                                             </Border>
                                         </DataTemplate>
@@ -429,15 +600,15 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
                                 Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Volver a analizar"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock DockPanel.Dock="Left" Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="30"
-                                   Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="30"
+                                   Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Title}"/>
-                            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                            <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Text="Muchas aplicaciones (Discord, Spotify, lanzadores de juegos…) están hechas con Electron o CEF y llevan dentro una copia entera del motor de Chrome. Cada copia ocupa cientos de MB, abre varios procesos y no se actualiza con tu navegador."/>
                         </StackPanel>
                     </DockPanel>
@@ -450,33 +621,33 @@
                         <StackPanel>
                             <TextBlock Text="EN DISCO" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding DiskText}" FontSize="24" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding DiskDetail}" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Text="{Binding DiskDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
                             <TextBlock Text="MEMORIA AHORA" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding RamText}" FontSize="24" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding RamDetail}" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Text="{Binding RamDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
                             <TextBlock Text="DESACTUALIZADAS" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding OutdatedText}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding OutdatedBrush}"/>
-                            <TextBlock Text="{Binding OutdatedDetail}" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Text="{Binding OutdatedDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
                             <TextBlock Text="ARRANQUE" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding AutostartText}" FontSize="24" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding AutostartDetail}" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock Text="{Binding AutostartDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
 
-                <TextBlock Grid.Row="2" Text="{Binding StatusText}" Foreground="{StaticResource MutedBrush}" FontSize="15"
+                <TextBlock Grid.Row="2" Text="{Binding StatusText}" Foreground="{DynamicResource MutedBrush}" FontSize="15"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -516,7 +687,7 @@
                                 <ItemsControl ItemsSource="{Binding Apps}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:ChromiumAppRow}">
-                                            <Border BorderBrush="#EEF0F3" BorderThickness="0,1,0,0" Padding="0,9">
+                                            <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,1,0,0" Padding="0,9">
                                                 <Grid Margin="0,0,16,0">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="4"/>
@@ -530,12 +701,12 @@
                                                     <Border Grid.Column="0" Background="{Binding AgeBrush}" CornerRadius="0,2,2,0"/>
                                                     <StackPanel Grid.Column="1" Margin="16,0,0,0" ToolTip="{Binding FoldersTooltip}">
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"/>
-                                                        <TextBlock Text="{Binding EngineText}" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                                                        <TextBlock Text="{Binding EngineText}" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
                                                         <TextBlock FontSize="12" Margin="0,2,0,0"
                                                                    Visibility="{Binding HasAlternative, Converter={StaticResource BoolToVis}}">
-                                                            <Run Text="Tiene versión web:" Foreground="{StaticResource MutedBrush}"/>
+                                                            <Run Text="Tiene versión web:" Foreground="{DynamicResource MutedBrush}"/>
                                                             <Hyperlink Command="{Binding DataContext.OpenAlternativeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                       CommandParameter="{Binding}" Foreground="{StaticResource AccentBrush}">
+                                                                       CommandParameter="{Binding}" Foreground="{DynamicResource AccentBrush}">
                                                                 <Run Text="{Binding Alternative.Name, Mode=OneWay}"/>
                                                             </Hyperlink>
                                                         </TextBlock>
@@ -546,26 +717,26 @@
                                                     <StackPanel Grid.Column="3" Margin="12,0" MinWidth="80" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding SizeText}" TextAlignment="Right"/>
                                                         <TextBlock Text="{Binding CopiesText}" TextAlignment="Right" FontSize="11"
-                                                                   Foreground="{StaticResource MutedBrush}"
+                                                                   Foreground="{DynamicResource MutedBrush}"
                                                                    Visibility="{Binding HasCopies, Converter={StaticResource BoolToVis}}"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="4" Margin="12,0" MinWidth="90" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding RamText}" TextAlignment="Right"/>
                                                         <TextBlock Text="{Binding ProcessesText}" TextAlignment="Right" FontSize="11"
-                                                                   Foreground="{StaticResource MutedBrush}"/>
+                                                                   Foreground="{DynamicResource MutedBrush}"/>
                                                     </StackPanel>
                                                     <Grid Grid.Column="5" Margin="12,0" MinWidth="80" VerticalAlignment="Center">
-                                                        <Border Background="#FFF6E0" BorderBrush="#F1D48A" BorderThickness="1" CornerRadius="10"
+                                                        <Border Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1" CornerRadius="10"
                                                                 Padding="8,1" HorizontalAlignment="Center"
                                                                 Visibility="{Binding Autostart, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="Al iniciar" FontSize="11" Foreground="#7A5600"/>
+                                                            <TextBlock Text="Al iniciar" FontSize="11" Foreground="{DynamicResource WarnTextBrush}"/>
                                                         </Border>
                                                     </Grid>
                                                     <Button Grid.Column="6" Style="{StaticResource FlatButton}" Padding="8,4" MinWidth="36"
                                                             VerticalAlignment="Center" ToolTip="Abrir la carpeta"
                                                             Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                             CommandParameter="{Binding}">
-                                                        <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets"/>
+                                                        <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}"/>
                                                     </Button>
                                                 </Grid>
                                             </Border>
@@ -580,14 +751,14 @@
                                 Visibility="{Binding HasWebView2, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Usan el motor compartido de Windows (WebView2)" FontSize="15" FontWeight="SemiBold"/>
-                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,8"
+                                <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,8"
                                            Text="Estas aplicaciones no llevan copia propia: usan la misma de Edge, que se actualiza con Windows. Solo cuenta lo que ocupan en memoria ahora mismo."/>
                                 <ItemsControl ItemsSource="{Binding WebView2}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:WebView2Row}">
                                             <DockPanel Margin="0,3">
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding RamText}" MinWidth="90" TextAlignment="Right"/>
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ProcessesText}" Foreground="{StaticResource MutedBrush}"
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ProcessesText}" Foreground="{DynamicResource MutedBrush}"
                                                            MinWidth="90" TextAlignment="Right"/>
                                                 <TextBlock Text="{Binding Name}"/>
                                             </DockPanel>
@@ -597,8 +768,8 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="{Binding BrowsersText}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="4,0,4,4"/>
-                        <TextBlock Text="{Binding FooterText}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="4,0,4,8"/>
+                        <TextBlock Text="{Binding BrowsersText}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="4,0,4,4"/>
+                        <TextBlock Text="{Binding FooterText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="4,0,4,8"/>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
@@ -628,7 +799,7 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Margin="8,0,0,0"
                                 Content="Carpeta…" Command="{Binding BrowseCommand}"/>
                         <TextBox Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0"
-                                 VerticalContentAlignment="Center" Padding="8,5" BorderBrush="{StaticResource LineBrush}"/>
+                                 VerticalContentAlignment="Center" Padding="8,5" BorderBrush="{DynamicResource LineBrush}"/>
                     </DockPanel>
                 </Border>
 
@@ -643,7 +814,7 @@
                     <Border Style="{StaticResource Card}" Padding="6">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="8,4,8,8">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryText}" Foreground="{StaticResource MutedBrush}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding SummaryText}" Foreground="{DynamicResource MutedBrush}"/>
                                 <TextBlock Text="Carpetas" FontWeight="SemiBold" FontSize="14"/>
                             </DockPanel>
                             <TreeView x:Name="FolderTree" ItemsSource="{Binding TreeRoots}" BorderThickness="0"
@@ -662,15 +833,20 @@
                                     <HierarchicalDataTemplate DataType="{x:Type vm:FolderItemViewModel}" ItemsSource="{Binding Children}">
                                         <StackPanel Orientation="Horizontal">
                                             <Grid Width="70" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
-                                                <Border Background="#E9ECF1" CornerRadius="2"/>
+                                                <Border Background="{DynamicResource TrackBrush}" CornerRadius="2"/>
                                                 <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100"
                                                              Background="Transparent" BorderThickness="0" Foreground="#5B8DEF"/>
                                             </Grid>
                                             <TextBlock Text="{Binding SizeText}" Width="72" TextAlignment="Right" Margin="0,0,6,0"/>
                                             <TextBlock Text="{Binding PercentText}" Width="52" TextAlignment="Right"
-                                                       Foreground="{StaticResource MutedBrush}" Margin="0,0,10,0"/>
-                                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0"
-                                                       VerticalAlignment="Center" Foreground="{Binding IconBrush}"/>
+                                                       Foreground="{DynamicResource MutedBrush}" Margin="0,0,10,0"/>
+                                            <Grid Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}"
+                                                           VerticalAlignment="Center" Foreground="{Binding IconBrush}"
+                                                           Visibility="{Binding HasIconImage, Converter={StaticResource NotVis}}"/>
+                                                <Image Source="{Binding IconImage}" Width="16" Height="16"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            </Grid>
                                             <TextBlock Text="{Binding Name}"/>
                                         </StackPanel>
                                     </HierarchicalDataTemplate>
@@ -710,7 +886,7 @@
                                         <ComboBox ItemsSource="{Binding AgeFilters}" SelectedItem="{Binding SelectedAgeFilter}"
                                                   Width="200" Padding="6,4"/>
                                     </StackPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="{Binding FilesSummary}" Foreground="{StaticResource MutedBrush}"
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding FilesSummary}" Foreground="{DynamicResource MutedBrush}"
                                                Margin="6,0,6,6" TextTrimming="CharacterEllipsis"/>
                                     <ListView x:Name="FilesList" ItemsSource="{Binding FilteredFiles}" BorderThickness="0"
                                               SelectionChanged="FileList_SelectionChanged">
@@ -734,23 +910,23 @@
                                                 Command="{Binding FindDuplicatesCommand}" Margin="0,0,6,0"/>
                                         <Button Style="{StaticResource FlatButton}" Content="Detener" Command="{Binding CancelDuplicatesCommand}"/>
                                     </StackPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="{Binding DuplicatesStatus}" Foreground="{StaticResource MutedBrush}"
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding DuplicatesStatus}" Foreground="{DynamicResource MutedBrush}"
                                                Margin="6,0,6,6" TextWrapping="Wrap"/>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <ItemsControl ItemsSource="{Binding Duplicates}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,6">
+                                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,6">
                                                         <StackPanel>
                                                             <TextBlock Text="{Binding Header}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,2"/>
+                                                            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,2"/>
                                                             <ItemsControl ItemsSource="{Binding Files}">
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate>
                                                                         <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
                                                                                 Command="{Binding DataContext.SelectFileCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
                                                                                 CommandParameter="{Binding}" ToolTip="{Binding Node.FullPath, Mode=OneWay}">
-                                                                            <TextBlock Foreground="{StaticResource AccentBrush}" Text="{Binding ShortPath, Mode=OneWay}"/>
+                                                                            <TextBlock Foreground="{DynamicResource AccentBrush}" Text="{Binding ShortPath, Mode=OneWay}"/>
                                                                         </Button>
                                                                     </DataTemplate>
                                                                 </ItemsControl.ItemTemplate>
@@ -770,13 +946,13 @@
                                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,6">
                                         <Button Style="{StaticResource PrimaryButton}" Content="Medir" Command="{Binding MeasureJunkCommand}"/>
                                     </StackPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="{Binding JunkStatus}" Foreground="{StaticResource MutedBrush}"
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding JunkStatus}" Foreground="{DynamicResource MutedBrush}"
                                                Margin="6,0,6,6" TextWrapping="Wrap"/>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <ItemsControl ItemsSource="{Binding Junk}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,7">
+                                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,7">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*"/>
@@ -785,20 +961,20 @@
                                                             <StackPanel ToolTip="{Binding Detail}">
                                                                 <TextBlock TextTrimming="CharacterEllipsis">
                                                                     <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                                    <Run Text="{Binding SizeText, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"/>
+                                                                    <Run Text="{Binding SizeText, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
                                                                 </TextBlock>
                                                                 <TextBlock Margin="0,1,0,0">
                                                                     <Run Text="{Binding SafetyText, Mode=OneWay}" Foreground="{Binding SafetyBrush, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                                    <Run Text="{Binding Category, StringFormat=' · {0}', Mode=OneWay}" Foreground="{StaticResource MutedBrush}"/>
+                                                                    <Run Text="{Binding Category, StringFormat=' · {0}', Mode=OneWay}" Foreground="{DynamicResource MutedBrush}"/>
                                                                 </TextBlock>
                                                                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                                                <TextBlock Text="{Binding HowTo}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+                                                                <TextBlock Text="{Binding HowTo}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
                                                             </StackPanel>
                                                             <Button Grid.Column="1" Style="{StaticResource FlatButton}" Padding="8,4" Margin="8,0,0,0"
                                                                     VerticalAlignment="Top" ToolTip="Abrir en el Explorador"
                                                                     Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
                                                                     CommandParameter="{Binding Path}">
-                                                                <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets"/>
+                                                                <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}"/>
                                                             </Button>
                                                         </Grid>
                                                     </Border>
@@ -815,7 +991,23 @@
                 <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS"/>
 
                 <!-- Treemap -->
-                <Border Grid.Row="3" Background="#7F8C9A" CornerRadius="4" ClipToBounds="True">
+                <DockPanel Grid.Row="3">
+                <!-- Leyenda: qué color es cada extensión -->
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Legend}" Margin="0,0,0,6">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ExtensionRow}">
+                            <StackPanel Orientation="Horizontal" Margin="0,2,14,2" ToolTip="{Binding SizeText}">
+                                <Border Width="11" Height="11" CornerRadius="2" Background="{Binding Brush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock Text="{Binding Extension}" FontSize="12"/>
+                                <TextBlock Text="{Binding Percent, StringFormat=' {0:F0} %'}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Background="{DynamicResource TreemapBgBrush}" CornerRadius="4" ClipToBounds="True">
                     <Grid>
                         <controls:TreemapControl x:Name="Treemap"
                                                  Root="{Binding TreemapRoot}"
@@ -824,7 +1016,28 @@
                                                  SelectedNode="{Binding SelectedNode}"
                                                  NodeClicked="Treemap_NodeClicked"
                                                  ZoomInRequested="Treemap_ZoomInRequested"
-                                                 ZoomOutRequested="Treemap_ZoomOutRequested"/>
+                                                 ZoomOutRequested="Treemap_ZoomOutRequested">
+                            <controls:TreemapControl.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Abrir" Command="{Binding OpenSelectedCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE8E5;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Entrar en la carpeta" Command="{Binding ZoomIntoSelectedCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE71E;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Mostrar en el Explorador" Command="{Binding ShowInExplorerCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Copiar ruta" Command="{Binding CopySelectedPathCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Subir un nivel" InputGestureText="Retroceso" Command="{Binding ZoomOutCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </controls:TreemapControl.ContextMenu>
+                        </controls:TreemapControl>
                         <TextBlock Text="El mapa aparecerá aquí al terminar el análisis." Foreground="White"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
@@ -840,28 +1053,49 @@
                         </TextBlock>
                     </Grid>
                 </Border>
+                </DockPanel>
 
                 <!-- Barra de estado -->
                 <DockPanel Grid.Row="4" Margin="0,10,0,0">
                     <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,10,0"
-                            Command="{Binding ZoomOutCommand}" ToolTip="Subir a la carpeta padre (clic derecho en el mapa)">
+                            Command="{Binding ZoomOutCommand}" ToolTip="Subir a la carpeta padre (tecla Retroceso)">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Subir"/>
                         </StackPanel>
                     </Button>
                     <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,10,0"
                             Command="{Binding ShowInExplorerCommand}" ToolTip="Abrir el Explorador con el elemento seleccionado">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Mostrar en el Explorador"/>
                         </StackPanel>
                     </Button>
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding BreadcrumbText}" FontWeight="SemiBold"
-                               VerticalAlignment="Center" Margin="0,0,16,0"/>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" Foreground="{StaticResource MutedBrush}"
-                               VerticalAlignment="Center" MaxWidth="520" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding HoverText}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                    <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Breadcrumbs}" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:BreadcrumbItem}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource LinkButton}" Content="{Binding Name}" FontWeight="SemiBold"
+                                            Command="{Binding DataContext.NavigateToCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding Node}" IsEnabled="{Binding IsCurrent, Converter={StaticResource Not}}"/>
+                                    <TextBlock Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="6,0"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"
+                                               Visibility="{Binding IsCurrent, Converter={StaticResource NotVis}}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ProgressBar Width="140" Height="6" Maximum="100" Value="{Binding ScanPercent, Mode=OneWay}" Margin="0,0,10,0"
+                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBrush}" BorderThickness="0"
+                                     Visibility="{Binding HasScanPercent, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="{Binding ProgressText}" Foreground="{DynamicResource MutedBrush}"
+                                   VerticalAlignment="Center" MaxWidth="520" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding HoverText}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
                 </DockPanel>
             </Grid>

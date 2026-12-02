@@ -8,9 +8,11 @@ public partial class App : Application
     /// <summary>
     /// Argumentos opcionales (para desarrollo y documentación):
     ///   --captura archivo.png   guarda una imagen de la ventana y se cierra
-    ///   --pestana diagnostico|salud|navegadores|espacio pestaña inicial
+    ///   --pestana resumen|diagnostico|salud|navegadores|espacio pestaña inicial
     ///   --escanear ruta         lanza el análisis de espacio al arrancar
     ///   --subpestana archivos|duplicados|basura   abre esa subpestaña de Espacio y la ejecuta
+    ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows)
+    ///   --informe ruta.html|ruta.md   guarda el informe al terminar el análisis
     /// </summary>
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -22,6 +24,13 @@ public partial class App : Application
             return i >= 0 && i + 1 < e.Args.Length ? e.Args[i + 1] : null;
         }
 
+        Theme.ThemeManager.Initialize(Arg("--tema")?.ToLowerInvariant() switch
+        {
+            "claro" or "light" => Theme.AppTheme.Light,
+            "oscuro" or "dark" => Theme.AppTheme.Dark,
+            _ => Theme.AppTheme.System,
+        });
+
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
@@ -32,6 +41,8 @@ public partial class App : Application
 
         await window.StartupAsync(tab, scan);
         if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
+        if (Arg("--informe") is { } report && window.DataContext is ViewModels.MainViewModel vm)
+            vm.Overview.ExportTo(report);
         if (capture is not null)
         {
             await window.CaptureAsync(capture);

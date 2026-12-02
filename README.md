@@ -63,7 +63,11 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Catálogo de 28 ubicaciones (temporales, cachés de shaders, navegadores, npm/pip/NuGet…, Windows.old, discos de WSL/Docker) con nivel de seguridad; `pchealth basura`
   - Lista plana de archivos filtrada por tamaño y antigüedad; duplicados por tamaño → hash de extremos → xxHash completo, sin contar enlaces duros
   - Lectura directa de la MFT en NTFS cuando se ejecuta como administrador (`pchealth espacio C:\ --comparar`), con vuelta al recorrido normal
-- [ ] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe
+- [x] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe
+  - Tema claro y oscuro que sigue al de Windows en vivo (o `--tema claro|oscuro`), Fluent con Mica y Segoe Fluent Icons
+  - Pestaña Resumen: puntuación, 5 tarjetas de estado y «Las 3 cosas que deberías hacer»; informe en HTML o Markdown y «Copiar resumen», con opción de ocultar números de serie
+  - Treemap con nombres, leyenda, menú contextual, ruta clicable, Retroceso para subir y zoom animado; iconos del sistema en el árbol y % del análisis
+  - Salud: anillo de vida, explicación de cada atributo SMART, valor bruto en hexadecimal y filtro «solo importantes»
 - [ ] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
 - [ ] **Fase 12** – Historial en SQLite, tendencias y alertas
 - [ ] **Fase 13** – Servicio en segundo plano

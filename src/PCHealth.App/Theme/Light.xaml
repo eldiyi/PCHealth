@@ -1,0 +1,22 @@
+<!-- Tema claro: los mismos nombres en los dos diccionarios; se usan con DynamicResource. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BgBrush" Color="#F4F5F7"/> <!-- Fondo de la ventana -->
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/> <!-- Tarjetas -->
+    <SolidColorBrush x:Key="LineBrush" Color="#E3E6EB"/> <!-- Bordes de tarjeta -->
+    <SolidColorBrush x:Key="SubtleLineBrush" Color="#EEF0F3"/> <!-- Separadores dentro de una tarjeta -->
+    <SolidColorBrush x:Key="TextBrush" Color="#1F2430"/> <!-- Texto -->
+    <SolidColorBrush x:Key="MutedBrush" Color="#6B7280"/> <!-- Texto secundario -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#2F6FEB"/> <!-- Acento (enlaces, botón principal) -->
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8F0FE"/> <!-- Fondo de lo seleccionado -->
+    <SolidColorBrush x:Key="HeaderBrush" Color="#1F2430"/> <!-- Barra superior -->
+    <SolidColorBrush x:Key="HeaderTextBrush" Color="#9AA3B2"/> <!-- Pestañas no seleccionadas -->
+    <SolidColorBrush x:Key="HoverBrush" Color="#EEF1F5"/> <!-- Fondo al pasar el ratón -->
+    <SolidColorBrush x:Key="TrackBrush" Color="#E9ECF1"/> <!-- Fondo de barras y anillos -->
+    <SolidColorBrush x:Key="WarnBgBrush" Color="#FFF6E0"/> <!-- Avisos: fondo -->
+    <SolidColorBrush x:Key="WarnLineBrush" Color="#F1D48A"/> <!-- Avisos: borde -->
+    <SolidColorBrush x:Key="WarnTextBrush" Color="#7A5600"/> <!-- Avisos: texto -->
+    <SolidColorBrush x:Key="TreemapBgBrush" Color="#7F8C9A"/> <!-- Fondo del mapa -->
+    <SolidColorBrush x:Key="SkeletonBrush" Color="#E9ECF1"/> <!-- Tarjetas de carga -->
+    <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF"/> <!-- Cajas de texto y desplegables -->
+</ResourceDictionary>

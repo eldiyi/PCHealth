@@ -1,30 +1,28 @@
-﻿<Application x:Class="PCHealth.App.App"
+<Application x:Class="PCHealth.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PCHealth.App"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-        <!-- Colores base -->
-        <SolidColorBrush x:Key="BgBrush" Color="#F4F5F7"/>
-        <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="LineBrush" Color="#E3E6EB"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#1F2430"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#6B7280"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#2F6FEB"/>
-        <SolidColorBrush x:Key="HeaderBrush" Color="#1F2430"/>
-        <SolidColorBrush x:Key="HoverBrush" Color="#EEF1F5"/>
+        <!-- Los colores están en Theme/Light.xaml y Theme/Dark.xaml (los carga ThemeManager). -->
+        <!-- Iconos: Segoe Fluent Icons (Windows 11) y, si no existe, Segoe MDL2 Assets (Windows 10). -->
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:NotConverter x:Key="Not"/>
+        <local:NotVisibilityConverter x:Key="NotVis"/>
 
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource CardBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="14"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
 
         <Style x:Key="Caption" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
@@ -38,9 +36,9 @@
 
         <!-- Botones planos -->
         <Style x:Key="FlatButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource CardBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="Padding" Value="14,7"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -64,8 +62,8 @@
             </Setter>
         </Style>
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
@@ -75,11 +73,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
-                        <DockPanel Background="{StaticResource BgBrush}">
-                            <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBrush}" Padding="20,0">
+                        <DockPanel Background="{DynamicResource BgBrush}">
+                            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="20,0">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,32,0" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                        <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource IconFont}" FontSize="18"
                                                    Foreground="#5B9BFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                         <TextBlock Text="PCHealth" Foreground="White" FontSize="18" FontWeight="SemiBold"/>
                                     </StackPanel>
@@ -100,7 +98,7 @@
                         <Border x:Name="Bd" Padding="18,14,18,11" Background="Transparent"
                                 BorderThickness="0,0,0,3" BorderBrush="Transparent">
                             <ContentPresenter x:Name="Cp" ContentSource="Header"
-                                              TextElement.Foreground="#9AA3B2" TextElement.FontSize="14"/>
+                                              TextElement.Foreground="{DynamicResource HeaderTextBrush}" TextElement.FontSize="14"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsSelected" Value="True">
@@ -119,7 +117,7 @@
         <!-- Botón que parece un enlace -->
         <Style x:Key="LinkButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -128,7 +126,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -144,15 +142,15 @@
                     <ControlTemplate TargetType="TabItem">
                         <Border x:Name="Bd" Padding="10,5" Margin="0,0,4,0" CornerRadius="6" Background="Transparent">
                             <ContentPresenter x:Name="Cp" ContentSource="Header"
-                                              TextElement.Foreground="{StaticResource MutedBrush}" TextElement.FontSize="13"/>
+                                              TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="13"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E8F0FE"/>
-                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}"/>
                                 <Setter TargetName="Cp" Property="TextElement.FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -181,7 +179,7 @@
             <Setter Property="CanUserAddRows" Value="False"/>
             <Setter Property="HeadersVisibility" Value="Column"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-            <Setter Property="HorizontalGridLinesBrush" Value="#EEF0F3"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource SubtleLineBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="RowHeaderWidth" Value="0"/>
@@ -189,11 +187,11 @@
         </Style>
         <Style TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
         <Style TargetType="DataGridCell">

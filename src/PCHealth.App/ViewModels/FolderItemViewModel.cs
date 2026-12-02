@@ -48,6 +48,12 @@ public sealed partial class FolderItemViewModel : ObservableObject
     public string Icon { get; }
     public Brush IconBrush { get; } = FileBrush;
 
+    /// <summary>Icono del sistema para el tipo de archivo (se pide la primera vez que se muestra).</summary>
+    public ImageSource? IconImage => Node is null ? null
+        : Node.IsDirectory ? ShellIcons.Folder : ShellIcons.ForExtension(Node.Extension);
+
+    public bool HasIconImage => IconImage is not null;
+
     private static readonly Brush FolderBrush = Palette.Brush(Color.FromRgb(0xE0, 0xA2, 0x2B));
     private static readonly Brush FileBrush = Palette.Brush(Color.FromRgb(0x8A, 0x93, 0xA3));
     public ObservableCollection<FolderItemViewModel> Children { get; } = [];

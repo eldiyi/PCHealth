@@ -19,6 +19,9 @@ public sealed record DriveOption(IReadOnlyList<string> Roots, string Display)
     public string PathText => string.Join("; ", Roots);
 }
 
+/// <summary>Un tramo de la ruta del mapa.</summary>
+public sealed record BreadcrumbItem(FsNode Node, string Name, bool IsCurrent);
+
 public sealed record ExtensionRow(string Extension, string SizeText, double Percent, string CountText, Brush Brush);
 
 public sealed partial class SpaceViewModel : ObservableObject
@@ -75,9 +78,19 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     /// <summary>Carpeta que está mostrando el treemap (se puede hacer zoom dentro).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BreadcrumbText))]
+    [NotifyPropertyChangedFor(nameof(BreadcrumbText), nameof(Breadcrumbs))]
     [NotifyCanExecuteChangedFor(nameof(ZoomOutCommand))]
     private FsNode? _treemapRoot;
+
+    /// <summary>Progreso del análisis en % (bytes leídos frente al espacio usado); -1 si no se puede saber.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasScanPercent))]
+    private double _scanPercent = -1;
+
+    public bool HasScanPercent => ScanPercent >= 0;
+
+    /// <summary>Las extensiones con color propio, para la leyenda encima del mapa.</summary>
+    [ObservableProperty] private IReadOnlyList<ExtensionRow> _legend = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HoverText))]
@@ -85,19 +98,38 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HoverText))]
-    [NotifyCanExecuteChangedFor(nameof(ShowInExplorerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowInExplorerCommand), nameof(OpenSelectedCommand), nameof(CopySelectedPathCommand), nameof(ZoomIntoSelectedCommand))]
     private FsNode? _selectedNode;
 
     [ObservableProperty] private IReadOnlyDictionary<string, Color> _extensionColors = new Dictionary<string, Color>();
 
     public string BreadcrumbText => TreemapRoot?.FullPath ?? "";
 
+    /// <summary>Ruta del mapa troceada en carpetas, para la barra de navegación clicable.</summary>
+    public IReadOnlyList<BreadcrumbItem> Breadcrumbs
+    {
+        get
+        {
+            var chain = new List<BreadcrumbItem>();
+            for (var n = TreemapRoot; n is not null; n = n.Parent)
+                chain.Add(new BreadcrumbItem(n, n.Name.TrimEnd('\\'), ReferenceEquals(n, TreemapRoot)));
+            chain.Reverse();
+            return chain;
+        }
+    }
+
+    [RelayCommand]
+    private void NavigateTo(FsNode? node)
+    {
+        if (node is not null) TreemapRoot = node;
+    }
+
     public string HoverText
     {
         get
         {
             var n = HoveredNode ?? SelectedNode;
-            if (n is null) return "Pasa el ratón por el mapa. Doble clic: entrar en la carpeta · clic derecho: subir.";
+            if (n is null) return "Pasa el ratón por el mapa. Doble clic: entrar en la carpeta · clic derecho: más opciones · Retroceso: subir.";
             var kind = n.IsDirectory ? $"carpeta, {n.FileCount:N0} archivos" : n.Extension;
             return $"{n.FullPath}   ·   {ByteSize.Format((ulong)n.Size)}   ·   {kind}";
         }
@@ -135,9 +167,16 @@ public sealed partial class SpaceViewModel : ObservableObject
         var scanner = new DiskScanner { PreferMft = PCHealth.Core.Smart.SmartReader.IsAdministrator() };
 
         // Refrescamos el progreso con un temporizador en vez de un evento por archivo.
+        var expected = ExpectedBytes(paths);
+        ScanPercent = expected > 0 ? 0 : -1;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        timer.Tick += (_, _) => ProgressText =
-            $"{scanner.FilesScanned:N0} archivos · {ByteSize.Format((ulong)scanner.BytesScanned)} · {scanner.CurrentPath}";
+        timer.Tick += (_, _) =>
+        {
+            var done = scanner.BytesScanned;
+            if (expected > 0) ScanPercent = Math.Min(99, 100.0 * done / expected);
+            ProgressText = (expected > 0 ? $"{ScanPercent:F0} % · " : "") +
+                           $"{scanner.FilesScanned:N0} archivos · {ByteSize.Format((ulong)done)} · {scanner.CurrentPath}";
+        };
         timer.Start();
 
         try
@@ -152,10 +191,35 @@ public sealed partial class SpaceViewModel : ObservableObject
         finally
         {
             timer.Stop();
+            ScanPercent = -1;
             IsScanning = false;
             _cts.Dispose();
             _cts = null;
         }
+    }
+
+    /// <summary>
+    /// Espacio usado de las unidades a analizar: la referencia para el porcentaje.
+    /// Solo cuando se analiza una unidad entera; para una carpeta no se sabe de antemano.
+    /// </summary>
+    private static long ExpectedBytes(IEnumerable<string> paths)
+    {
+        long total = 0;
+        foreach (var p in paths)
+        {
+            var full = Path.GetFullPath(p);
+            if (!string.Equals(Path.GetPathRoot(full), full, StringComparison.OrdinalIgnoreCase)) return -1;
+            try
+            {
+                var d = new DriveInfo(full);
+                total += d.TotalSize - d.TotalFreeSpace;
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+            {
+                return -1;
+            }
+        }
+        return total;
     }
 
     private bool CanCancel() => IsScanning;
@@ -213,6 +277,46 @@ public sealed partial class SpaceViewModel : ObservableObject
         Process.Start("explorer.exe", $"/select,\"{n.FullPath}\"");
     }
 
+    private bool HasRealSelection() => SelectedNode is { IsVirtual: false };
+
+    /// <summary>Abre el archivo con su programa o la carpeta en el Explorador.</summary>
+    [RelayCommand(CanExecute = nameof(HasRealSelection))]
+    private void OpenSelected()
+    {
+        if (SelectedNode is not { } n) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(n.FullPath) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            ProgressText = $"No se pudo abrir: {ex.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasRealSelection))]
+    private void CopySelectedPath()
+    {
+        if (SelectedNode is not { } n) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(n.FullPath);
+            ProgressText = $"Ruta copiada: {n.FullPath}";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ProgressText = "El portapapeles está ocupado; inténtalo de nuevo.";
+        }
+    }
+
+    private bool CanZoomIntoSelected() => SelectedNode is { IsDirectory: true, Children.Count: > 0 } n && !ReferenceEquals(n, TreemapRoot);
+
+    [RelayCommand(CanExecute = nameof(CanZoomIntoSelected))]
+    private void ZoomIntoSelected()
+    {
+        if (SelectedNode is { } n) ZoomInto(n);
+    }
+
     /// <summary>Al seleccionar en el árbol: el mapa muestra esa carpeta (o la de ese archivo).</summary>
     public void OnTreeSelection(FolderItemViewModel? item)
     {
@@ -245,6 +349,7 @@ public sealed partial class SpaceViewModel : ObservableObject
             Extensions.Add(new ExtensionRow(s.Extension, ByteSize.Format((ulong)s.TotalBytes), pct,
                 $"{s.FileCount:N0}", Palette.Brush(color)));
         }
+        Legend = Extensions.Where(e => colors.ContainsKey(e.Extension)).Take(10).ToList();
 
         TreeRoots.Clear();
         var rootItem = new FolderItemViewModel(root);
