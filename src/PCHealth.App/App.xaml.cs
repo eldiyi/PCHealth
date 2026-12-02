@@ -8,7 +8,7 @@ public partial class App : Application
     /// <summary>
     /// Argumentos opcionales (para desarrollo y documentación):
     ///   --captura archivo.png   guarda una imagen de la ventana y se cierra
-    ///   --pestana salud|espacio pestaña inicial
+    ///   --pestana diagnostico|salud|espacio pestaña inicial
     ///   --escanear ruta         lanza el análisis de espacio al arrancar
     /// </summary>
     protected override async void OnStartup(StartupEventArgs e)
@@ -36,7 +36,7 @@ public partial class App : Application
             if (scan is not null)
             {
                 // Tras un análisis guardamos también la pestaña de salud: "captura-salud.png".
-                window.SelectTab(0);
+                window.SelectTab(ViewModels.MainViewModel.HealthTab);
                 var health = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(capture))!,
                     Path.GetFileNameWithoutExtension(capture) + "-salud.png");
                 await window.CaptureAsync(health);

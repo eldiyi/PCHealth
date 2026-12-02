@@ -19,19 +19,24 @@ public partial class MainWindow : Window
         DataContext = _vm;
     }
 
-    /// <summary>Carga inicial: salud de los discos y, opcionalmente, un análisis de espacio.</summary>
+    /// <summary>Carga inicial: diagnóstico y salud de los discos y, opcionalmente, un análisis de espacio.</summary>
     public async Task StartupAsync(string? tab, string? scanPath)
     {
-        if (string.Equals(tab, "espacio", StringComparison.OrdinalIgnoreCase)) _vm.SelectedTab = 1;
+        _vm.SelectedTab = tab?.ToLowerInvariant() switch
+        {
+            "salud" => MainViewModel.HealthTab,
+            "espacio" => MainViewModel.SpaceTab,
+            _ => MainViewModel.DiagnosticsTab,
+        };
 
-        var health = _vm.Health.RefreshAsync();
+        var refresh = _vm.RefreshAsync();
         if (scanPath is not null)
         {
-            _vm.SelectedTab = 1;
+            _vm.SelectedTab = MainViewModel.SpaceTab;
             _vm.Space.TargetPath = scanPath;
             await _vm.Space.ScanAsync();
         }
-        await health;
+        await refresh;
     }
 
     public void SelectTab(int index) => _vm.SelectedTab = index;

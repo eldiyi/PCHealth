@@ -9,19 +9,24 @@ using static PCHealth.Cli.ConsoleUi;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-// Comandos:  pchealth [salud]                      → inventario + SMART (por defecto)
+// Comandos:  pchealth [salud]                      → inventario + SMART + diagnóstico (por defecto)
+//            pchealth diagnostico [--json]         → solo el diagnóstico
 //            pchealth espacio <ruta> [--top N] [--profundidad N]
 if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreCase))
     return await SpaceCommand.RunAsync(args[1..]);
 
+if (args.Length > 0 && args[0] is var cmd &&
+    (cmd.Equals("diagnostico", StringComparison.OrdinalIgnoreCase) || cmd.Equals("diagnóstico", StringComparison.OrdinalIgnoreCase)))
+    return await DiagnosticsCommand.RunAsync(args[1..]);
+
 if (args.Length > 0 && !args[0].Equals("salud", StringComparison.OrdinalIgnoreCase))
 {
-    Console.WriteLine("Uso: pchealth [salud] | pchealth espacio <ruta> [--top N] [--profundidad N]");
+    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth espacio <ruta> [--top N] [--profundidad N]");
     return 1;
 }
 
-var collector = new InventoryCollector();
-var inv = collector.Collect();
+var ctx = DiagnosticContext.Collect();
+var inv = ctx.Inventory;
 
 Header($"PCHealth · {inv.ComputerName}");
 Console.WriteLine($"  Sistema: {inv.OperatingSystem}");
@@ -53,16 +58,13 @@ foreach (var g in inv.Gpus)
     Console.WriteLine($"  {g.Name}" + (g.AdapterRamBytes is { } vram ? $" · {ByteSize.Format(vram)}" : "") +
                       $" · driver {g.DriverVersion}");
 
-var isAdmin = SmartReader.IsAdministrator();
-var smartByDisk = SmartReader.ReadAll(inv.Disks).ToDictionary(r => r.DiskNumber);
-
 Header("Discos físicos");
-if (!isAdmin)
+if (!ctx.IsAdmin)
     WriteColored("  ⚠ Sin permisos de administrador: la lectura SMART puede ser parcial o fallar.\n", ConsoleColor.DarkYellow);
 
 foreach (var d in inv.Disks)
 {
-    var smart = smartByDisk.GetValueOrDefault(d.DiskNumber);
+    var smart = ctx.SmartFor(d.DiskNumber);
     Console.Write($"  [{d.DiskNumber}] {d.Model}  ");
     if (smart is { IsAvailable: true })
         WriteColored(LevelText(smart.Health), LevelColor(smart.Health.Level));
@@ -85,34 +87,13 @@ if (orphanVolumes.Count > 0)
     foreach (var v in orphanVolumes) PrintVolume(v, indent: "  ");
 }
 
-var storageCollector = new StorageCollector();
-var findings = HardwareChecks.Evaluate(inv, storageCollector.Collect(inv.Volumes));
-if (findings.Count > 0)
-{
-    Header("Recomendaciones");
-    foreach (var f in findings)
-    {
-        var (label, color) = f.Severity switch
-        {
-            Severity.Critical => ("CRÍTICO", ConsoleColor.Red),
-            Severity.Warning => ("AVISO", ConsoleColor.Yellow),
-            Severity.Suggestion => ("SUGERENCIA", ConsoleColor.Cyan),
-            _ => ("INFO", ConsoleColor.Gray),
-        };
-        WriteColored($"  [{label}] ", color);
-        Console.WriteLine(f.Title);
-        if (f.Subject is { } subject) WriteColored($"      {subject}\n", ConsoleColor.DarkGray);
-        Console.WriteLine($"      {f.WhyItMatters}");
-        if (f.HowToFix is { } fix) Console.WriteLine($"      → {fix}");
-        Console.WriteLine();
-    }
-}
+Header("Diagnóstico");
+DiagnosticsCommand.PrintReport(await DiagnosticRunner.CreateDefault().RunAsync(ctx));
 
-var errors = collector.Errors.Concat(storageCollector.Errors).ToList();
-if (errors.Count > 0)
+if (ctx.CollectionErrors.Count > 0)
 {
     Header("Avisos");
-    foreach (var e in errors) WriteColored($"  {e}\n", ConsoleColor.DarkYellow);
+    foreach (var e in ctx.CollectionErrors) WriteColored($"  {e}\n", ConsoleColor.DarkYellow);
 }
 
 Console.WriteLine();

@@ -21,7 +21,8 @@ tests/
 ```powershell
 dotnet run --project src/PCHealth.App                    # aplicación gráfica
 dotnet test                                              # tests
-dotnet run --project src/PCHealth.Cli                    # inventario + salud SMART
+dotnet run --project src/PCHealth.Cli                    # inventario + salud SMART + diagnóstico
+dotnet run --project src/PCHealth.Cli -- diagnostico     # solo el diagnóstico (añade --json para JSON)
 dotnet run --project src/PCHealth.Cli -- espacio C:      # analizador de espacio
 ```
 
@@ -43,9 +44,11 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Pestaña *Espacio*: árbol de carpetas, tipos de archivo y treemap squarified
   - Treemap: doble clic entra en la carpeta, clic derecho sube, clic selecciona
 - [x] **Fase 5** – Correcciones y comprobaciones de hardware (XMP, canales de RAM, TRIM, enlace PCIe…)
-  - Avisos en la pestaña *Salud* (Recomendaciones) y en la CLI; umbrales de temperatura por tipo de disco
+  - Avisos (ahora en la pestaña *Diagnóstico*) y umbrales de temperatura por tipo de disco
   - Pendiente: usar los umbrales WCTEMP/CCTEMP que declara cada NVMe
-- [ ] **Fase 6** – Motor de diagnóstico y pestaña «Diagnóstico» con puntuación del equipo
+- [x] **Fase 6** – Motor de diagnóstico y pestaña «Diagnóstico» con puntuación del equipo
+  - `IHealthCheck` + `DiagnosticRunner` (en paralelo, con tiempo límite y errores aislados); puntuación 0-100
+  - Comprobaciones: salud SMART, espacio libre, configuración del almacenamiento, enlace PCIe y memoria
 - [ ] **Fase 7** – Detector de Chromium/Electron incrustado (disco, RAM, versión, arranque)
 - [ ] **Fase 8** – Rendimiento oculto: arranque, runtimes duplicados, WHEA/BSOD, batería…
 - [ ] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT

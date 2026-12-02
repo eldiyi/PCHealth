@@ -5,26 +5,11 @@ namespace PCHealth.Core.Diagnostics;
 
 /// <summary>
 /// Comprobaciones de configuración del hardware (fase 5). Son funciones puras sobre los datos
-/// ya recogidos, así que se pueden probar sin el equipo real.
+/// ya recogidos, así que se pueden probar sin el equipo real. Las agrupan las clases de
+/// <see cref="Checks"/> para el <see cref="DiagnosticRunner"/>.
 /// </summary>
 public static partial class HardwareChecks
 {
-    public static IReadOnlyList<Finding> Evaluate(SystemInventory inv, StorageEnvironment storage)
-    {
-        var findings = new List<Finding>();
-        if (inv.Memory is { } mem)
-        {
-            findings.AddRange(CheckMemorySpeed(mem));
-            findings.AddRange(CheckMemoryChannels(mem));
-        }
-        findings.AddRange(CheckTrim(inv.Disks, storage));
-        findings.AddRange(CheckPcieLinks(inv.Disks, storage));
-        findings.AddRange(CheckSataMode(inv.Disks, storage));
-        findings.AddRange(CheckSystemOnHdd(inv.Disks, storage));
-        findings.AddRange(CheckAlignment(inv.Disks, storage));
-        return findings.OrderByDescending(f => f.Severity).ToList();
-    }
-
     // ---------------------------------------------------------------- Memoria
 
     /// <summary>
