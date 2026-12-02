@@ -201,7 +201,38 @@ internal static class SpaceCommand
         }
         Console.WriteLine($"  MFT:       {mft.Elapsed.TotalSeconds,6:F1} s · {mft.Files,12:N0} archivos · {ByteSize.Format((ulong)mft.Root.Size)}");
         Console.WriteLine($"  Recorrido: {normal.Elapsed.TotalSeconds,6:F1} s · {normal.Files,12:N0} archivos · {ByteSize.Format((ulong)normal.Root.Size)}");
-        Console.WriteLine("  (la MFT cuenta una vez los archivos con varios enlaces duros y ve carpetas protegidas)");
+        Console.WriteLine("  (la MFT cuenta una vez los archivos con varios enlaces duros y ve carpetas protegidas;");
+        Console.WriteLine("   si esto se lanza desde una app empaquetada (MSIX), el recorrido ve AppData virtualizado y cuenta doble)");
+
+        // Dónde están las diferencias: bajamos por el árbol hasta la carpeta que concentra cada una.
+        var spots = new List<(string Path, long Diff)>();
+        DiffHotspots(mft.Root, normal.Root, mft.Root.FullPath, spots);
+        if (spots.Count == 0) return;
+        Console.WriteLine("  Dónde se separan (archivos MFT − recorrido):");
+        foreach (var (p, d) in spots.OrderByDescending(s => Math.Abs(s.Diff)).Take(12))
+            Console.WriteLine($"    {d,10:+#,0;-#,0}  {p}");
+    }
+
+    private static void DiffHotspots(FsNode? m, FsNode? n, string path, List<(string, long)> spots)
+    {
+        var diff = (m?.FileCount ?? 0) - (n?.FileCount ?? 0);
+        if (Math.Abs(diff) < 500) return;
+        var names = (m?.Children ?? []).Concat(n?.Children ?? []).Where(c => c.IsDirectory)
+            .Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase);
+        var children = names.Select(name => (
+            Name: name,
+            M: m?.Children.FirstOrDefault(c => c.IsDirectory && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase)),
+            N: n?.Children.FirstOrDefault(c => c.IsDirectory && c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))))
+            .Select(c => (c.Name, c.M, c.N, Diff: (c.M?.FileCount ?? 0) - (c.N?.FileCount ?? 0)))
+            .Where(c => Math.Abs(c.Diff) * 2 >= Math.Abs(diff) / 4 && Math.Abs(c.Diff) >= 500)
+            .ToList();
+        // Si ninguna subcarpeta explica una parte importante, la diferencia está aquí mismo (o muy repartida).
+        if (children.Count == 0 || children.Sum(c => Math.Abs(c.Diff)) * 2 < Math.Abs(diff))
+        {
+            spots.Add((path, diff));
+            return;
+        }
+        foreach (var c in children) DiffHotspots(c.M, c.N, Path.Combine(path, c.Name), spots);
     }
 
     private static int IntOption(string[] args, string name, int fallback)

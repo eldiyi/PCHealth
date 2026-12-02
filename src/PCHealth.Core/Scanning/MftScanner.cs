@@ -36,6 +36,10 @@ public static class MftScanner
     /// <exception cref="InvalidDataException">Si la MFT tiene un formato que no sabemos leer.</exception>
     public static (long Files, long Directories, long Bytes) Fill(FsNode root, string volumeRoot,
         Action<long, long>? progress = null, CancellationToken ct = default)
+        => MftParser.BuildTree(ReadTable(volumeRoot, progress, ct), root);
+
+    /// <summary>Lee todos los registros de la MFT del volumen en una tabla.</summary>
+    internal static MftTable ReadTable(string volumeRoot, Action<long, long>? progress = null, CancellationToken ct = default)
     {
         var device = @"\\.\" + Path.GetFullPath(volumeRoot).TrimEnd('\\');
         using var handle = CreateFile(device, GenericRead, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
@@ -80,7 +84,7 @@ public static class MftScanner
             }
         }
 
-        return MftParser.BuildTree(table, root);
+        return table;
     }
 
     private static void ReadExact(SafeFileHandle handle, Span<byte> buffer, long offset)
