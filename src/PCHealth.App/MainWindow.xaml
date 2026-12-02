@@ -585,6 +585,108 @@
             </Grid>
         </TabItem>
 
+        <!-- ========================== SENSORES ========================== -->
+        <TabItem Header="Sensores" DataContext="{Binding Sensors}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Qué se puede leer y por qué -->
+                <Border Grid.Row="0" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12"
+                        Visibility="{Binding LimitedAccess, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button Style="{StaticResource FlatButton}" Padding="12,5" Margin="0,0,8,0" Content="Qué es PawnIO"
+                                    Command="{Binding OpenPawnIoSiteCommand}"
+                                    Visibility="{Binding NeedsPawnIo, Converter={StaticResource BoolToVis}}"/>
+                            <Button Style="{StaticResource FlatButton}" Padding="12,5" Content="Reiniciar como administrador"
+                                    Command="{Binding DataContext.RestartAsAdminCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        </StackPanel>
+                        <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource WarnTextBrush}"
+                                   FontSize="16" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                        <TextBlock Text="{Binding AccessText}" TextWrapping="Wrap" Foreground="{DynamicResource WarnTextBrush}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
+
+                <!-- Avisos de temperatura -->
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding Alerts}" Visibility="{Binding HasAlerts, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:AlertRow}">
+                            <Border Style="{StaticResource Card}" BorderBrush="{Binding Brush}" BorderThickness="1,1,1,1" Margin="0,0,0,10" Padding="14,10">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{Binding Brush}" FontSize="18"
+                                               Margin="0,0,12,0" VerticalAlignment="Top"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" Foreground="{Binding Brush}"/>
+                                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Gráficas en vivo -->
+                <UniformGrid Grid.Row="2" Rows="1" Margin="0,0,-10,2">
+                    <UniformGrid.Resources>
+                        <DataTemplate x:Key="ChartTileTemplate" DataType="{x:Type vm:ChartTile}">
+                            <Border Style="{StaticResource Card}" Margin="0,0,10,10" Padding="16,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" FontSize="22" FontWeight="SemiBold"
+                                                   Foreground="{Binding Brush}"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" Foreground="{Binding Brush}"
+                                                           FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <controls:LiveChart Height="90" Margin="0,10,0,0" Values="{Binding Values}" Maximum="{Binding Maximum}"
+                                                        Stroke="{Binding Brush}" GridBrush="{DynamicResource LineBrush}"/>
+                                    <DockPanel Margin="0,2,0,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="ahora" Style="{StaticResource Caption}" FontSize="10"/>
+                                        <TextBlock Text="hace 5 min" Style="{StaticResource Caption}" FontSize="10"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </UniformGrid.Resources>
+                    <ContentControl Content="{Binding CpuTemp}" ContentTemplate="{StaticResource ChartTileTemplate}"/>
+                    <ContentControl Content="{Binding CpuLoad}" ContentTemplate="{StaticResource ChartTileTemplate}"/>
+                    <ContentControl Content="{Binding GpuTemp}" ContentTemplate="{StaticResource ChartTileTemplate}"/>
+                    <ContentControl Content="{Binding GpuLoad}" ContentTemplate="{StaticResource ChartTileTemplate}"/>
+                </UniformGrid>
+
+                <!-- Todos los sensores -->
+                <Border Grid.Row="3" Style="{StaticResource Card}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Todos los sensores" Style="{StaticResource SectionTitle}"/>
+                        <DataGrid ItemsSource="{Binding Rows}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="COMPONENTE" Binding="{Binding Device}" Width="2*"/>
+                                <DataGridTextColumn Header="SENSOR" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="TIPO" Binding="{Binding KindText}" Width="*"/>
+                                <DataGridTextColumn Header="AHORA" Binding="{Binding Value}" Width="*"/>
+                                <DataGridTextColumn Header="MÍNIMO (5 MIN)" Binding="{Binding Min}" Width="*"/>
+                                <DataGridTextColumn Header="MÁXIMO (5 MIN)" Binding="{Binding Max}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Grid.Row="4" Text="{Binding Status}" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0"/>
+            </Grid>
+        </TabItem>
+
         <!-- ============================ NAVEGADORES ESCONDIDOS ==================-->
         <TabItem Header="Navegadores escondidos" DataContext="{Binding Chromium}">
             <Grid>

@@ -8,7 +8,7 @@ public partial class App : Application
     /// <summary>
     /// Argumentos opcionales (para desarrollo y documentación):
     ///   --captura archivo.png   guarda una imagen de la ventana y se cierra
-    ///   --pestana resumen|diagnostico|salud|navegadores|espacio pestaña inicial
+    ///   --pestana resumen|diagnostico|salud|sensores|navegadores|espacio pestaña inicial
     ///   --escanear ruta         lanza el análisis de espacio al arrancar
     ///   --subpestana archivos|duplicados|basura   abre esa subpestaña de Espacio y la ejecuta
     ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows)
@@ -41,6 +41,8 @@ public partial class App : Application
 
         await window.StartupAsync(tab, scan);
         if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
+        if (tab is "sensores" && window.DataContext is ViewModels.MainViewModel svm)
+            await svm.Sensors.WarmUpAsync(int.TryParse(Arg("--segundos"), out var secs) ? secs : 15);
         if (Arg("--informe") is { } report && window.DataContext is ViewModels.MainViewModel vm)
             vm.Overview.ExportTo(report);
         if (capture is not null)

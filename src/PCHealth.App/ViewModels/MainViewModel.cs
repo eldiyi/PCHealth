@@ -10,15 +10,22 @@ namespace PCHealth.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>Índices de las pestañas, en el orden del XAML.</summary>
-    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, ChromiumTab = 3, SpaceTab = 4;
+    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, SensorsTab = 3, ChromiumTab = 4, SpaceTab = 5;
 
     public OverviewViewModel Overview { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
     public HealthViewModel Health { get; } = new();
+    public SensorsViewModel Sensors { get; } = new();
     public ChromiumAppsViewModel Chromium { get; } = new();
     public SpaceViewModel Space { get; } = new();
 
     [ObservableProperty] private int _selectedTab;
+
+    /// <summary>Los sensores empiezan a leerse la primera vez que se abre su pestaña.</summary>
+    partial void OnSelectedTabChanged(int value)
+    {
+        if (value == SensorsTab) _ = Sensors.StartAsync();
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]

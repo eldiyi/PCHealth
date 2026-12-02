@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _vm;
+        Closed += (_, _) => _vm.Sensors.Dispose();
     }
 
     /// <summary>Retroceso en la pestaña Espacio sube un nivel en el mapa (salvo escribiendo en un cuadro de texto).</summary>
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
         {
             "diagnostico" => MainViewModel.DiagnosticsTab,
             "salud" => MainViewModel.HealthTab,
+            "sensores" => MainViewModel.SensorsTab,
             "navegadores" => MainViewModel.ChromiumTab,
             "espacio" => MainViewModel.SpaceTab,
             _ => MainViewModel.OverviewTab,

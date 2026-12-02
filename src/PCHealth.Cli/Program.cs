@@ -13,6 +13,7 @@ Console.OutputEncoding = Encoding.UTF8;
 //            pchealth diagnostico [--json]         → solo el diagnóstico
 //            pchealth navegadores [--json]         → apps con su propia copia de Chromium
 //            pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]
+//            pchealth sensores [--segundos N]       → temperaturas, cargas, ventiladores y voltajes
 //            pchealth basura                       → temporales, cachés y otros sitios que crecen sin avisar
 if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreCase))
     return await SpaceCommand.RunAsync(args[1..]);
@@ -20,6 +21,9 @@ if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreC
 if (args.Length > 0 && args[0] is var cmd &&
     (cmd.Equals("diagnostico", StringComparison.OrdinalIgnoreCase) || cmd.Equals("diagnóstico", StringComparison.OrdinalIgnoreCase)))
     return await DiagnosticsCommand.RunAsync(args[1..]);
+
+if (args.Length > 0 && args[0].Equals("sensores", StringComparison.OrdinalIgnoreCase))
+    return await SensorsCommand.RunAsync(args[1..]);
 
 if (args.Length > 0 && args[0].Equals("basura", StringComparison.OrdinalIgnoreCase))
     return JunkCommand.Run();
@@ -29,7 +33,7 @@ if (args.Length > 0 && args[0].Equals("navegadores", StringComparison.OrdinalIgn
 
 if (args.Length > 0 && !args[0].Equals("salud", StringComparison.OrdinalIgnoreCase))
 {
-    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth basura | pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]");
+    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth sensores [--segundos N] | pchealth basura | pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]");
     return 1;
 }
 

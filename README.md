@@ -68,7 +68,10 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Pestaña Resumen: puntuación, 5 tarjetas de estado y «Las 3 cosas que deberías hacer»; informe en HTML o Markdown y «Copiar resumen», con opción de ocultar números de serie
   - Treemap con nombres, leyenda, menú contextual, ruta clicable, Retroceso para subir y zoom animado; iconos del sistema en el árbol y % del análisis
   - Salud: anillo de vida, explicación de cada atributo SMART, valor bruto en hexadecimal y filtro «solo importantes»
-- [ ] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
+- [x] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
+  - Pestaña Sensores con gráficas en vivo de los últimos 5 minutos (temperatura y carga de CPU y GPU) y tabla de todos los sensores con mínimo y máximo; `pchealth sensores`
+  - Avisos de temperatura alta, de limitación térmica (distancia a TjMax o caída de frecuencia con carga y calor) y de ventilador parado con la CPU caliente
+  - Controlador: PawnIO (firmado, se instala aparte); PCHealth no instala ni usa WinRing0. Sin él se ocultan los valores de CPU que serían inventados y la interfaz explica qué falta
 - [ ] **Fase 12** – Historial en SQLite, tendencias y alertas
 - [ ] **Fase 13** – Servicio en segundo plano
 - [ ] **Fase 14** – Modo de acciones opcional y distribución (instalador, winget, CI)

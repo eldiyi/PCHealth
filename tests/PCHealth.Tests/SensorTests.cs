@@ -1,0 +1,131 @@
+using PCHealth.Core.Models;
+using PCHealth.Core.Sensors;
+using Xunit;
+
+namespace PCHealth.Tests;
+
+public class SensorTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 2, 12, 0, 0);
+
+    private static SensorReading Cpu(string name, SensorKind kind, float v) =>
+        new($"/cpu/{kind}/{name}", "AMD Ryzen 7 5800X", DeviceKind.Cpu, name, kind, v);
+
+    private static SensorReading Gpu(string device, string name, SensorKind kind, float v) =>
+        new($"/gpu/{device}/{kind}/{name}", device, DeviceKind.Gpu, name, kind, v);
+
+    private static SensorSnapshot Snap(DateTime t, params SensorReading[] r) => new(t, r);
+
+    [Fact]
+    public void History_KeepsOnlyTheWindow()
+    {
+        var h = new SensorHistory(TimeSpan.FromSeconds(10));
+        for (var i = 0; i < 30; i++) h.Add(Snap(T0.AddSeconds(i), Cpu("CPU Total", SensorKind.Load, i)));
+        var series = h.Series("/cpu/Load/CPU Total");
+        Assert.Equal(11, series.Count); // de 19 a 29 s
+        Assert.Equal(19, series[0].Value);
+        Assert.Equal((19f, 29f), h.Range("/cpu/Load/CPU Total"));
+        Assert.Equal([27f, 28f, 29f], h.Recent("/cpu/Load/CPU Total", TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
+    public void KeySensors_PicksPackageTempAndTheBusiestGpuWithTemperature()
+    {
+        var snap = Snap(T0,
+            Cpu("CCD1 (Tdie)", SensorKind.Temperature, 70),
+            Cpu("Core (Tctl/Tdie)", SensorKind.Temperature, 65),
+            Cpu("CPU Total", SensorKind.Load, 40),
+            Gpu("Intel UHD", "D3D 3D", SensorKind.Load, 5),
+            Gpu("RX 9060 XT", "GPU Core", SensorKind.Temperature, 60),
+            Gpu("RX 9060 XT", "GPU Hot Spot", SensorKind.Temperature, 75),
+            Gpu("RX 9060 XT", "GPU Core", SensorKind.Load, 90));
+        var k = KeySensors.From(snap);
+        Assert.Equal(65, k.CpuTemp!.Value);
+        Assert.Equal(40, k.CpuLoad!.Value);
+        Assert.Equal(("RX 9060 XT", 60f), (k.GpuTemp!.Device, k.GpuTemp.Value));
+        Assert.Equal(75, k.GpuHotSpot!.Value);
+        Assert.Equal(90, k.GpuLoad!.Value);
+    }
+
+    [Fact]
+    public void Analyze_NormalTemperatures_NoAlerts()
+    {
+        var snap = Snap(T0, Cpu("CPU Package", SensorKind.Temperature, 55), Gpu("RTX", "GPU Core", SensorKind.Temperature, 65));
+        Assert.Empty(ThermalAnalyzer.Analyze(snap));
+    }
+
+    [Theory]
+    [InlineData(88, HealthLevel.Caution)]
+    [InlineData(97, HealthLevel.Bad)]
+    public void Analyze_HotCpu(float temp, HealthLevel expected)
+    {
+        var alert = Assert.Single(ThermalAnalyzer.Analyze(Snap(T0, Cpu("CPU Package", SensorKind.Temperature, temp))));
+        Assert.Equal(expected, alert.Level);
+        Assert.Contains("procesador", alert.Title);
+    }
+
+    [Fact]
+    public void Analyze_HotSpotHasItsOwnLimits()
+    {
+        var snap = Snap(T0, Gpu("RX", "GPU Core", SensorKind.Temperature, 80), Gpu("RX", "GPU Hot Spot", SensorKind.Temperature, 100));
+        var alert = Assert.Single(ThermalAnalyzer.Analyze(snap));
+        Assert.Equal(HealthLevel.Caution, alert.Level);
+        Assert.Contains("punto más caliente", alert.Title);
+    }
+
+    [Fact]
+    public void Analyze_IntelDistanceToTjMax_IsThrottling()
+    {
+        var snap = Snap(T0, Cpu("CPU Package", SensorKind.Temperature, 96), Cpu("Core Max Distance to TjMax", SensorKind.Temperature, 4));
+        var alerts = ThermalAnalyzer.Analyze(snap);
+        Assert.Contains(alerts, a => a.Title.Contains("limitando") && a.Level == HealthLevel.Bad);
+    }
+
+    [Fact]
+    public void Throttling_DetectedWhenClockDropsUnderHeatAndLoad()
+    {
+        var h = new SensorHistory();
+        for (var i = 0; i < 40; i++)
+        {
+            var clock = i < 20 ? 4700f : 3300f; // cae un 30 % a mitad de la carga
+            h.Add(Snap(T0.AddSeconds(i),
+                Cpu("Core (Tctl/Tdie)", SensorKind.Temperature, 90),
+                Cpu("CPU Total", SensorKind.Load, 100),
+                Cpu("Core #1", SensorKind.Clock, clock)));
+        }
+        var alerts = ThermalAnalyzer.Analyze(h.Latest, h);
+        Assert.Contains(alerts, a => a.Title == "Posible limitación térmica del procesador");
+    }
+
+    [Fact]
+    public void Throttling_NotReportedWhenIdleOrCool()
+    {
+        foreach (var (temp, load) in new[] { (90f, 20f), (60f, 100f) })
+        {
+            var h = new SensorHistory();
+            for (var i = 0; i < 40; i++)
+                h.Add(Snap(T0.AddSeconds(i),
+                    Cpu("Core (Tctl/Tdie)", SensorKind.Temperature, temp),
+                    Cpu("CPU Total", SensorKind.Load, load),
+                    Cpu("Core #1", SensorKind.Clock, i < 20 ? 4700f : 2000f)));
+            Assert.DoesNotContain(ThermalAnalyzer.Analyze(h.Latest, h), a => a.Title.Contains("limitación"));
+        }
+    }
+
+    [Fact]
+    public void StoppedFan_OnlyMattersWhenHot()
+    {
+        var fan = new SensorReading("/lpc/fan/0", "Placa", DeviceKind.Motherboard, "CPU Fan", SensorKind.Fan, 0);
+        Assert.Empty(ThermalAnalyzer.Analyze(Snap(T0, Cpu("CPU Package", SensorKind.Temperature, 45), fan)));
+        Assert.Contains(ThermalAnalyzer.Analyze(Snap(T0, Cpu("CPU Package", SensorKind.Temperature, 78), fan)),
+            a => a.Title.Contains("Ventilador parado"));
+    }
+
+    [Fact]
+    public void Access_ExplainsWhatIsMissing()
+    {
+        Assert.Contains("PawnIO", new SensorAccess(false, false, null).Explanation);
+        Assert.Contains("administrador", new SensorAccess(false, true, "2.0").Explanation);
+        Assert.True(new SensorAccess(true, true, "2.0").FullAccess);
+    }
+}
