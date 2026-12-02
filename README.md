@@ -76,8 +76,13 @@ Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la termina
   - Una medición al día en `%LOCALAPPDATA%\PCHealth\history.db` (puntuación, ocupación de cada unidad, valores SMART clave por número de serie, hallazgos y tiempo de arranque si hay permisos); se guarda al analizar en la app o con `pchealth diagnostico`
   - Tendencias de los últimos 30 días: unidades que se llenarán (regresión lineal), contadores SMART que suben, desgaste de SSD NVMe, caídas de la puntuación y arranques más lentos
   - Gráfica de la puntuación y tendencias en Resumen; evolución de cada volumen en Salud; `pchealth historial`
-  - Icono en la bandeja del sistema y notificación de Windows con cada tendencia nueva (mientras la app está abierta; en segundo plano llegará con la fase 13)
-- [ ] **Fase 13** – Servicio en segundo plano
+  - Icono en la bandeja del sistema y notificación de Windows con cada tendencia nueva (mientras la app está abierta)
+- [x] **Fase 13** – Servicio en segundo plano
+  - Proyecto `PCHealth.Service` (servicio de Windows como `LocalSystem`): una medición al día en `%ProgramData%\PCHealth\history.db` (volúmenes, SMART y último arranque) aunque no se abra la app; la carpeta solo la pueden escribir el sistema y los administradores
+  - Tubería con nombre `PCHealth.Service` (solo sistema, administradores y usuarios con sesión en el equipo; nada por red), con órdenes de solo lectura: `status`, `smart` y `boot`. El cliente comprueba que el servidor esté en la sesión 0, para que ningún programa normal pueda hacerse pasar por el servicio
+  - Sin ser administrador, la app y la CLI piden al servicio el SMART de los discos SATA y el registro de arranques; el historial del usuario se junta con el del servicio día a día. Sin servicio todo sigue funcionando como antes
+  - `pchealth servicio estado|instalar|desinstalar [--ruta CARPETA]`: instalar (desde una consola de administrador) copia el servicio a `%ProgramFiles%\PCHealth\Servicio` y lo registra con arranque automático retrasado
+  - Para probarlo sin instalar: ejecutar `PCHealth.Service.exe` como programa normal con `PCHEALTH_PIPE` y `PCHEALTH_SERVICE_DB`
 - [ ] **Fase 14** – Modo de acciones opcional y distribución (instalador, winget, CI)
 
 Detalle de cada fase en [docs/PLAN.md](docs/PLAN.md).

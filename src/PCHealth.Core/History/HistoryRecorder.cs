@@ -9,7 +9,19 @@ public static class HistoryRecorder
 {
     public static HistorySnapshot Capture(DiagnosticContext ctx, DiagnosticReport report, DateTime? now = null)
     {
-        var at = now ?? DateTime.Now;
+        var findings = report.Findings
+            .Where(f => f.Severity >= Severity.Suggestion)
+            .Select(f => new FindingSample(f.CheckId, f.Severity, f.Title))
+            .ToList();
+        return Hardware(ctx, now ?? DateTime.Now, LastBootSeconds(ctx)) with { Score = report.Score.Value, Findings = findings };
+    }
+
+    /// <summary>
+    /// Solo lo que no depende del usuario (volúmenes, SMART y arranque): la medición del servicio,
+    /// que corre como sistema y no puede valorar cosas como las apps instaladas de cada usuario.
+    /// </summary>
+    public static HistorySnapshot Hardware(DiagnosticContext ctx, DateTime at, double? bootSeconds)
+    {
         var volumes = ctx.Inventory.Volumes
             .Where(v => !string.IsNullOrEmpty(v.DriveLetter) && v.TotalBytes > 0)
             .Select(v => new VolumeSample(v.DriveLetter, v.Label, v.TotalBytes, v.FreeBytes))
@@ -24,12 +36,7 @@ public static class HistoryRecorder
             smart.AddRange(Metrics(r).Select(m => new SmartSample(serial, disk.Model, m.Metric, m.Value)));
         }
 
-        var findings = report.Findings
-            .Where(f => f.Severity >= Severity.Suggestion)
-            .Select(f => new FindingSample(f.CheckId, f.Severity, f.Title))
-            .ToList();
-
-        return new HistorySnapshot(DateOnly.FromDateTime(at), at, report.Score.Value, LastBootSeconds(ctx), volumes, smart, findings);
+        return new HistorySnapshot(DateOnly.FromDateTime(at), at, null, bootSeconds, volumes, smart, []);
     }
 
     internal static IEnumerable<(string Metric, double Value)> Metrics(SmartReport r)
@@ -49,10 +56,11 @@ public static class HistoryRecorder
     /// <summary>El último arranque, si se puede leer (el registro de rendimiento necesita administrador).</summary>
     private static double? LastBootSeconds(DiagnosticContext ctx)
     {
-        if (!ctx.IsAdmin) return null;
+        if (!ctx.HasElevatedData) return null;
         try
         {
-            return BootAnalysis.Read(TimeSpan.FromDays(3)).Latest is { } boot ? boot.MainPathMs / 1000.0 : null;
+            var boots = ctx.IsAdmin ? BootAnalysis.Read(TimeSpan.FromDays(3)) : Service.ServiceClient.Default.TryGetBoot();
+            return boots?.Latest is { } boot ? boot.MainPathMs / 1000.0 : null;
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Diagnostics.Eventing.Reader.EventLogException or InvalidOperationException)
         {

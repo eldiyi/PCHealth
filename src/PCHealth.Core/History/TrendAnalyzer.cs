@@ -135,9 +135,11 @@ public static class TrendAnalyzer
     /// <summary>La puntuación ha caído 15 puntos o más en la última semana.</summary>
     internal static TrendAlert? ScoreDrop(IReadOnlyList<HistorySnapshot> window, DateOnly today)
     {
-        var latest = window[^1];
-        var baseline = window.LastOrDefault(s => s.Day <= today.AddDays(-RecentDays))
-                       ?? window.FirstOrDefault(s => s.Day < latest.Day);
+        var scored = window.Where(s => s.Score is not null).ToList();
+        if (scored.Count < 2) return null;
+        var latest = scored[^1];
+        var baseline = scored.LastOrDefault(s => s.Day <= today.AddDays(-RecentDays))
+                       ?? scored.FirstOrDefault(s => s.Day < latest.Day);
         if (baseline is null || baseline.Score - latest.Score < 15) return null;
 
         var before = baseline.Findings.Select(f => f.CheckId + "|" + f.Title).ToHashSet();

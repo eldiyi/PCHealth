@@ -32,6 +32,7 @@ public sealed partial class OverviewViewModel : ObservableObject
 
     [ObservableProperty] private IReadOnlyList<double> _scoreHistory = [];
     [ObservableProperty] private bool _hasScoreHistory;
+    [ObservableProperty] private string _serviceStatus = "";
     [ObservableProperty] private bool _hasTrends;
     [ObservableProperty] private string _historyStatus = "El historial se guarda al terminar el análisis.";
 

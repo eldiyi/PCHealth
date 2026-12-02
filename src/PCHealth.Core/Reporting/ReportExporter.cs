@@ -107,7 +107,7 @@ public static partial class ReportExporter
             sections.Add(new Section("No comprobado", skipped.Select(x => (x.Name, x.Error ?? x.Status.ToString())).ToList()));
 
         var subtitle = $"{report.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · {report.Outcomes.Count} comprobaciones en {report.Elapsed.TotalSeconds:F1} s" +
-                       (ctx.IsAdmin ? "" : " · sin permisos de administrador");
+                       (ctx.HasElevatedData ? "" : " · sin permisos de administrador");
         return new Document("Informe de PCHealth", subtitle, report.Score.Value, report.Score.Label, sections, S);
     }
 

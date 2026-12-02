@@ -4,6 +4,8 @@ using PCHealth.Core.Diagnostics;
 
 namespace PCHealth.Core.History;
 
+public enum HistoryAccess { ReadWrite, Shared, ReadOnly }
+
 /// <summary>
 /// Historial en SQLite (<c>%LOCALAPPDATA%\PCHealth\history.db</c>): una medición por día.
 /// Si se analiza varias veces el mismo día, la última sustituye a las anteriores.
@@ -21,22 +23,41 @@ public sealed class HistoryStore : IDisposable
             ? custom
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCHealth", "history.db");
 
+    /// <summary>
+    /// Historial del servicio en segundo plano: <c>%ProgramData%\PCHealth\history.db</c> (lo escribe el servicio
+    /// y los usuarios solo lo leen), o la ruta de la variable <c>PCHEALTH_SERVICE_DB</c>.
+    /// </summary>
+    public static string SharedPath =>
+        Environment.GetEnvironmentVariable("PCHEALTH_SERVICE_DB") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PCHealth", "history.db");
+
     public string FilePath { get; }
 
-    public HistoryStore(string? path = null)
+    /// <param name="mode">
+    /// <see cref="HistoryAccess.Shared"/> usa el diario clásico en vez de WAL, para que otros usuarios puedan
+    /// leerlo sin permiso de escritura en la carpeta; <see cref="HistoryAccess.ReadOnly"/> no crea nada.
+    /// </param>
+    public HistoryStore(string? path = null, HistoryAccess mode = HistoryAccess.ReadWrite)
     {
         FilePath = path ?? DefaultPath;
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(FilePath))!);
+        if (mode != HistoryAccess.ReadOnly) Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(FilePath))!);
         // Pooling=False: así el archivo se libera al cerrar (los tests lo borran después).
-        _db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = FilePath, Pooling = false }.ToString());
+        _db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = FilePath,
+            Pooling = false,
+            Mode = mode == HistoryAccess.ReadOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+        }.ToString());
         _db.Open();
-        Execute("""
-            PRAGMA journal_mode = WAL;
+        if (mode == HistoryAccess.ReadOnly) return;
+        Execute($"""
+            PRAGMA journal_mode = {(mode == HistoryAccess.Shared ? "DELETE" : "WAL")};
             CREATE TABLE IF NOT EXISTS snapshots (
                 id INTEGER PRIMARY KEY,
                 day TEXT NOT NULL UNIQUE,
                 taken_at TEXT NOT NULL,
-                score INTEGER NOT NULL,
+                score INTEGER,
                 boot_seconds REAL);
             CREATE TABLE IF NOT EXISTS volumes (
                 snapshot_id INTEGER NOT NULL REFERENCES snapshots(id) ON DELETE CASCADE,
@@ -81,14 +102,14 @@ public sealed class HistoryStore : IDisposable
     /// <summary>Las mediciones desde <paramref name="from"/> (incluido), de la más antigua a la más reciente.</summary>
     public IReadOnlyList<HistorySnapshot> Load(DateOnly from)
     {
-        var heads = new List<(long Id, DateOnly Day, DateTime At, int Score, double? Boot)>();
+        var heads = new List<(long Id, DateOnly Day, DateTime At, int? Score, double? Boot)>();
         using (var cmd = Command("SELECT id, day, taken_at, score, boot_seconds FROM snapshots WHERE day >= $from ORDER BY day", null,
                    ("$from", Day(from))))
         using (var r = cmd.ExecuteReader())
             while (r.Read())
                 heads.Add((r.GetInt64(0), DateOnly.ParseExact(r.GetString(1), "yyyy-MM-dd", CultureInfo.InvariantCulture),
                     DateTime.Parse(r.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                    r.GetInt32(3), r.IsDBNull(4) ? null : r.GetDouble(4)));
+                    r.IsDBNull(3) ? null : r.GetInt32(3), r.IsDBNull(4) ? null : r.GetDouble(4)));
         if (heads.Count == 0) return [];
 
         var volumes = Group("SELECT snapshot_id, drive, label, total, free FROM volumes", r =>
@@ -101,6 +122,9 @@ public sealed class HistoryStore : IDisposable
         return heads.Select(h => new HistorySnapshot(h.Day, h.At, h.Score, h.Boot,
             volumes.GetValueOrDefault(h.Id, []), smart.GetValueOrDefault(h.Id, []), findings.GetValueOrDefault(h.Id, []))).ToList();
     }
+
+    /// <summary>Si ya hay medición de ese día.</summary>
+    public bool Has(DateOnly day) => Convert.ToInt32(Scalar("SELECT COUNT(*) FROM snapshots WHERE day = $day", null, ("$day", Day(day)))) > 0;
 
     public int Count => Convert.ToInt32(Scalar("SELECT COUNT(*) FROM snapshots", null));
 

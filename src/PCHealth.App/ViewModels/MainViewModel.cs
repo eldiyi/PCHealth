@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.History;
+using PCHealth.Core.Service;
 
 namespace PCHealth.App.ViewModels;
 
@@ -53,7 +54,8 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // WMI y SMART pueden tardar un poco: fuera del hilo de la interfaz.
             Chromium.BeginLoading();
-            var ctx = await Task.Run(DiagnosticContext.Collect);
+            var ctx = await Task.Run(() => DiagnosticContext.Collect());
+            Overview.ServiceStatus = ServiceText(ctx, await Task.Run(ServiceInstallation.Query));
             Health.Load(ctx);
 
             // El análisis de apps con Chromium lo comparten la comprobación y su pestaña.
@@ -74,6 +76,18 @@ public sealed partial class MainViewModel : ObservableObject
             IsLoading = false;
         }
     }
+
+    /// <summary>Una línea sobre el servicio en segundo plano para la tarjeta del historial.</summary>
+    internal static string ServiceText(DiagnosticContext ctx, ServiceState state) => state switch
+    {
+        _ when ctx.ServiceConnected =>
+            "Servicio en segundo plano en marcha: guarda una medición al día aunque no abras PCHealth y lee SMART y arranques sin pedir administrador.",
+        ServiceState.Running => "Servicio en segundo plano en marcha, pero no ha respondido" + (ServiceClient.Default.LastError is { } e ? $" ({e})." : "."),
+        ServiceState.NotInstalled =>
+            "Con el servicio en segundo plano, PCHealth mediría a diario aunque no lo abras y leería todo sin pedir administrador. " +
+            "Para instalarlo: «pchealth servicio instalar» en una consola de administrador.",
+        _ => $"Servicio en segundo plano {ServiceInstallation.Describe(state)}.",
+    };
 
     [RelayCommand]
     private void GoToDiagnostics() => SelectedTab = DiagnosticsTab;

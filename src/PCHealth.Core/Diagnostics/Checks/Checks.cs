@@ -94,11 +94,11 @@ public sealed class DiskHealthCheck : SyncHealthCheck
                         "Asegúrate de tener copia de seguridad de lo importante.", subject);
                     break;
                 default:
-                    if (!ctx.IsAdmin && d.BusType is DiskBusType.SATA or DiskBusType.SAS or DiskBusType.SCSI)
+                    if (!ctx.HasElevatedData && d.BusType is DiskBusType.SATA or DiskBusType.SAS or DiskBusType.SCSI)
                         yield return new Finding("disk.health.no-admin", Severity.Info,
                             "No se han podido leer los datos SMART de un disco",
                             "Leer SMART de los discos SATA necesita permisos de administrador, así que su salud no se ha comprobado a fondo.",
-                            "Reinicia PCHealth como administrador.", subject);
+                            "Reinicia PCHealth como administrador, o instala el servicio en segundo plano (pchealth servicio instalar) para no tener que hacerlo.", subject);
                     break;
             }
         }

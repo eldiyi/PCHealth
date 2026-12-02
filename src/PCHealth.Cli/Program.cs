@@ -15,6 +15,7 @@ Console.OutputEncoding = Encoding.UTF8;
 //            pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]
 //            pchealth sensores [--segundos N]       → temperaturas, cargas, ventiladores y voltajes
 //            pchealth historial                    → puntuación y ocupación de los últimos 30 días y tendencias
+//            pchealth servicio estado|instalar|desinstalar [--ruta CARPETA] → servicio en segundo plano
 //            pchealth basura                       → temporales, cachés y otros sitios que crecen sin avisar
 if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreCase))
     return await SpaceCommand.RunAsync(args[1..]);
@@ -29,6 +30,9 @@ if (args.Length > 0 && args[0].Equals("sensores", StringComparison.OrdinalIgnore
 if (args.Length > 0 && args[0].Equals("historial", StringComparison.OrdinalIgnoreCase))
     return HistoryCommand.Run();
 
+if (args.Length > 0 && args[0].Equals("servicio", StringComparison.OrdinalIgnoreCase))
+    return ServiceCommand.Run(args[1..]);
+
 if (args.Length > 0 && args[0].Equals("basura", StringComparison.OrdinalIgnoreCase))
     return JunkCommand.Run();
 
@@ -37,7 +41,7 @@ if (args.Length > 0 && args[0].Equals("navegadores", StringComparison.OrdinalIgn
 
 if (args.Length > 0 && !args[0].Equals("salud", StringComparison.OrdinalIgnoreCase))
 {
-    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth sensores [--segundos N] | pchealth historial | pchealth basura | pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]");
+    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth sensores [--segundos N] | pchealth historial | pchealth servicio estado|instalar|desinstalar | pchealth basura | pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]");
     return 1;
 }
 
@@ -75,7 +79,7 @@ foreach (var g in inv.Gpus)
                       $" · driver {g.DriverVersion}");
 
 Header("Discos físicos");
-if (!ctx.IsAdmin)
+if (!ctx.HasElevatedData)
     WriteColored("  ⚠ Sin permisos de administrador: la lectura SMART puede ser parcial o fallar.\n", ConsoleColor.DarkYellow);
 
 foreach (var d in inv.Disks)

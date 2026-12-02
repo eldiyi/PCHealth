@@ -18,10 +18,11 @@ public sealed record SmartSample(string Serial, string Model, string Metric, dou
 public sealed record FindingSample(string CheckId, Severity Severity, string Title);
 
 /// <summary>Una medición diaria: lo que se guarda en el historial.</summary>
+/// <param name="Score">Null en las mediciones del servicio, que no hace el diagnóstico completo.</param>
 public sealed record HistorySnapshot(
     DateOnly Day,
     DateTime TakenAt,
-    int Score,
+    int? Score,
     double? BootSeconds,
     IReadOnlyList<VolumeSample> Volumes,
     IReadOnlyList<SmartSample> Smart,

@@ -143,7 +143,16 @@ public sealed class BootPerformanceCheck(Func<CancellationToken, BootPerformance
     public override DiagnosticCategory Category => DiagnosticCategory.Arranque;
     public override bool RequiresAdmin => true; // el registro Diagnostics-Performance solo lo leen administradores
 
-    protected override BootPerformance Read(CancellationToken ct) => BootAnalysis.Read(Window, ct);
+    protected override BootPerformance Read(CancellationToken ct) => ReadLocalOrService(ct);
+
+    /// <summary>Lo lee directamente si es administrador; si no, se lo pide al servicio en segundo plano.</summary>
+    public static BootPerformance ReadLocalOrService(CancellationToken ct = default)
+    {
+        if (Smart.SmartReader.IsAdministrator()) return BootAnalysis.Read(Window, ct);
+        var client = Service.ServiceClient.Default;
+        return client.TryGetBoot() ?? throw new UnauthorizedAccessException(
+            "El registro de arranques necesita administrador y el servicio no ha respondido" + (client.LastError is { } e ? $": {e}" : "."));
+    }
 
     protected override IEnumerable<Finding> Evaluate(BootPerformance data, DiagnosticContext ctx) => Evaluate(data);
 

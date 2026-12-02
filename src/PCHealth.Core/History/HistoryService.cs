@@ -56,11 +56,29 @@ public static class HistoryService
 
     private static HistoryResult Analyze(HistoryStore store, DateOnly today, bool markNotified)
     {
-        var history = store.Load(today.AddDays(-TrendAnalyzer.WindowDays + 1));
+        var from = today.AddDays(-TrendAnalyzer.WindowDays + 1);
+        var history = HistoryMerge.Merge(store.Load(from), LoadShared(store.FilePath, from));
         var alerts = TrendAnalyzer.Analyze(history, today);
         var fresh = markNotified
             ? alerts.Where(a => a.Level >= HealthLevel.Caution && store.MarkNotified(a.Key, today)).ToList()
             : [];
         return new HistoryResult(today, history, alerts, fresh);
+    }
+
+    /// <summary>Las mediciones del servicio en segundo plano, si está instalado y se pueden leer.</summary>
+    public static IReadOnlyList<HistorySnapshot> LoadShared(string userPath, DateOnly from)
+    {
+        var shared = HistoryStore.SharedPath;
+        if (!File.Exists(shared) || Path.GetFullPath(shared).Equals(Path.GetFullPath(userPath), StringComparison.OrdinalIgnoreCase))
+            return [];
+        try
+        {
+            using var store = new HistoryStore(shared, HistoryAccess.ReadOnly);
+            return store.Load(from);
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            return []; // p. ej. el servicio está escribiendo justo ahora: se verá la próxima vez
+        }
     }
 }

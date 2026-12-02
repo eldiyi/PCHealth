@@ -67,7 +67,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         CheckOutcome Outcome(CheckStatus s, IReadOnlyList<Finding> f, string? error, TimeSpan t)
             => new(check.Id, check.Name, check.Category, s, f, error, t);
 
-        if (check.RequiresAdmin && !ctx.IsAdmin)
+        if (check.RequiresAdmin && !ctx.HasElevatedData)
             return Outcome(CheckStatus.Skipped, [], "Necesita permisos de administrador", TimeSpan.Zero);
 
         var limit = check.Timeout ?? _timeout;

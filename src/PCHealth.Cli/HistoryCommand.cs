@@ -28,7 +28,7 @@ internal static class HistoryCommand
         Console.WriteLine("  " + "Día".PadRight(12) + "Puntos".PadLeft(7) + string.Concat(drives.Select(d => $"{d + " libre",14}")));
         foreach (var s in result.History)
         {
-            Console.Write($"  {s.Day:dd/MM/yyyy}  {s.Score,6}");
+            Console.Write($"  {s.Day:dd/MM/yyyy}  {(s.Score?.ToString() ?? "—"),6}");
             foreach (var d in drives)
                 Console.Write($"{(s.Volumes.FirstOrDefault(v => v.Drive == d) is { } v ? ByteSize.Format(v.FreeBytes) : "—"),14}");
             Console.WriteLine();

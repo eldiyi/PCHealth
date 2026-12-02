@@ -23,7 +23,7 @@ public sealed partial class HealthViewModel : ObservableObject
     public void Load(DiagnosticContext ctx)
     {
         var inv = ctx.Inventory;
-        ShowAdminBanner = !ctx.IsAdmin;
+        ShowAdminBanner = !ctx.HasElevatedData;
         SystemText = $"{inv.ComputerName}\n{inv.OperatingSystem}";
         CpuText = inv.Cpu is { } c ? $"{c.Name}\n{c.Cores} núcleos / {c.LogicalProcessors} hilos · {c.MaxClockMHz} MHz" : "—";
         MemoryText = inv.Memory is { } m ? FormatMemory(m) : "—";

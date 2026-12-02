@@ -3,6 +3,7 @@
     <Project Path="src/PCHealth.App/PCHealth.App.csproj" />
     <Project Path="src/PCHealth.Cli/PCHealth.Cli.csproj" />
     <Project Path="src/PCHealth.Core/PCHealth.Core.csproj" />
+    <Project Path="src/PCHealth.Service/PCHealth.Service.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PCHealth.Tests/PCHealth.Tests.csproj" />
