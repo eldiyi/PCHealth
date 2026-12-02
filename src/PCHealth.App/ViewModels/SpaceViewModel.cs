@@ -98,7 +98,7 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HoverText))]
-    [NotifyCanExecuteChangedFor(nameof(ShowInExplorerCommand), nameof(OpenSelectedCommand), nameof(CopySelectedPathCommand), nameof(ZoomIntoSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowInExplorerCommand), nameof(OpenSelectedCommand), nameof(CopySelectedPathCommand), nameof(ZoomIntoSelectedCommand), nameof(RecycleSelectedCommand))]
     private FsNode? _selectedNode;
 
     [ObservableProperty] private IReadOnlyDictionary<string, Color> _extensionColors = new Dictionary<string, Color>();

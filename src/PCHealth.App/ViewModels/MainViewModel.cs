@@ -20,6 +20,7 @@ public sealed partial class MainViewModel : ObservableObject
     public SensorsViewModel Sensors { get; } = new();
     public ChromiumAppsViewModel Chromium { get; } = new();
     public SpaceViewModel Space { get; } = new();
+    public ActionsService Actions => ActionsService.Instance;
 
     [ObservableProperty] private int _selectedTab;
 

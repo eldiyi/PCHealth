@@ -58,5 +58,28 @@ public sealed class FsNode
     /// <summary>Porcentaje que ocupa este nodo dentro de su carpeta padre.</summary>
     public double PercentOfParent => Parent is { Size: > 0 } p ? 100.0 * Size / p.Size : 100;
 
+    /// <summary>Lo quita del árbol (tras borrarlo) y descuenta su tamaño y archivos de las carpetas de arriba.</summary>
+    public void Detach()
+    {
+        if (Parent?.ChildList is not { } siblings || !siblings.Remove(this)) return;
+        var files = IsDirectory ? FileCount : 1;
+        for (var p = Parent; p is not null; p = p.Parent)
+        {
+            p.Size -= Size;
+            p.FileCount -= files;
+        }
+    }
+
+    /// <summary>Si sigue colgando de la raíz (no se ha quitado ni él ni una carpeta de arriba).</summary>
+    public bool IsAttached
+    {
+        get
+        {
+            for (var n = this; n.Parent is { } p; n = p)
+                if (p.ChildList is null || !p.ChildList.Contains(n)) return false;
+            return true;
+        }
+    }
+
     public override string ToString() => FullPath;
 }

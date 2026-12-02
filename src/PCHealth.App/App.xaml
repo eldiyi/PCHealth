@@ -93,6 +93,18 @@
                                         <TextBlock Text="PCHealth" Foreground="{DynamicResource HeaderSelectedBrush}" FontSize="17"
                                                    FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     </StackPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{DynamicResource LinkButton}" Margin="0,0,14,0" VerticalAlignment="Center"
+                                                Command="{Binding Actions.OpenLogCommand}" ToolTip="Ver todo lo que ha hecho el modo de acciones"
+                                                Visibility="{Binding Actions.Enabled, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="Registro" Foreground="{DynamicResource AccentBrush}"/>
+                                        </Button>
+                                        <CheckBox IsChecked="{Binding Actions.Enabled}" VerticalAlignment="Center" MinWidth="0"
+                                                  Foreground="{DynamicResource HeaderTextBrush}"
+                                                  ToolTip="Permite enviar a la Papelera, vaciar cachés, quitar programas del inicio y abrir desinstaladores. Siempre con vista previa y confirmación.">
+                                            <TextBlock Text="Modo de acciones" Foreground="{DynamicResource HeaderTextBrush}"/>
+                                        </CheckBox>
+                                    </StackPanel>
                                     <TabPanel IsItemsHost="True"/>
                                 </DockPanel>
                             </Border>

@@ -5,6 +5,7 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCHealth.App.Theme;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Apps;
 using PCHealth.Core.Formatting;
 
@@ -23,8 +24,12 @@ public sealed record ChromiumAppRow(
     bool Autostart,
     WebAlternative? Alternative,
     string Folder,
-    string FoldersTooltip)
+    string FoldersTooltip,
+    ChromiumApp App)
 {
+    public bool CanToggleAutostart => App.Autostart?.Approval is not null;
+    public string AutostartActionText => App.Autostart is { Enabled: true } ? "Quitar del inicio" : "Abrir al iniciar";
+
     public bool HasAlternative => Alternative is not null;
     public bool HasCopies => CopiesText.Length > 0;
 }
@@ -37,6 +42,8 @@ public sealed partial class ChromiumAppsViewModel : ObservableObject
 {
     public ObservableCollection<ChromiumAppRow> Apps { get; } = [];
     public ObservableCollection<WebView2Row> WebView2 { get; } = [];
+
+    public ActionsService Actions => ActionsService.Instance;
 
     [ObservableProperty] private bool _hasScan;
     [ObservableProperty] private bool _hasApps;
@@ -142,7 +149,8 @@ public sealed partial class ChromiumAppsViewModel : ObservableObject
             a.Autostart is { Enabled: true },
             a.Alternative,
             a.Primary.Directory,
-            string.Join("\n", a.Installs.Select(i => i.Directory)));
+            string.Join("\n", a.Installs.Select(i => i.Directory)),
+            a);
     }
 
     private static string Processes(int n) => n == 1 ? "1 proceso" : $"{n} procesos";
@@ -160,5 +168,43 @@ public sealed partial class ChromiumAppsViewModel : ObservableObject
         // Solo direcciones https de la lista incluida en el programa.
         if (row?.Alternative is { Url: var url } && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    }
+
+    // ================================================================= modo de acciones
+
+    [ObservableProperty] private string _actionStatus = "";
+
+    [RelayCommand]
+    private async Task UninstallAsync(ChromiumAppRow? row)
+    {
+        if (row is null) return;
+        var programs = await Task.Run(Uninstallers.ReadAll);
+        if (Uninstallers.Find(programs, row.Name, row.App.Primary.InstallRoot) is not { } program)
+        {
+            ActionStatus = $"No se ha encontrado el desinstalador de {row.Name} en «Aplicaciones instaladas». Prueba desde Configuración → Aplicaciones.";
+            return;
+        }
+        if (await Actions.RunAsync(Uninstallers.Plan(program), () => Uninstallers.Launch(program, Actions.Log)) is { } result)
+            ActionStatus = result.Ok
+                ? $"Se ha abierto el desinstalador de {program.Name}. Cuando termine, pulsa «Actualizar» en Resumen para volver a analizar."
+                : $"No se pudo abrir el desinstalador: {result.Errors.FirstOrDefault()}";
+    }
+
+    [RelayCommand]
+    private async Task ToggleAutostartAsync(ChromiumAppRow? row)
+    {
+        if (row?.App.Autostart is not { } entry) return;
+        var enable = !entry.Enabled;
+        if (await Actions.RunAsync(StartupManager.Plan(entry, enable), () => StartupManager.Execute(entry, enable, Actions.Log)) is not { } result)
+            return;
+        if (!result.Ok)
+        {
+            ActionStatus = $"No se pudo cambiar: {result.Errors.FirstOrDefault()}";
+            return;
+        }
+        var updated = row.App with { Autostart = entry with { Enabled = enable } };
+        var index = Apps.IndexOf(row);
+        if (index >= 0) Apps[index] = ToRow(updated, DateOnly.FromDateTime(DateTime.Today));
+        ActionStatus = enable ? $"{row.Name} volverá a abrirse al iniciar sesión." : $"{row.Name} ya no se abrirá al iniciar sesión.";
     }
 }

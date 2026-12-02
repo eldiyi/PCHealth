@@ -26,7 +26,7 @@ public static class AutostartReader
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunKey32 = @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
-    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
+    internal const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
 
     public static List<AutostartEntry> Read()
     {
@@ -49,7 +49,7 @@ public static class AutostartReader
             {
                 if (key.GetValue(name) is not string command || string.IsNullOrWhiteSpace(command)) continue;
                 entries.Add(new AutostartEntry(name, command, ExecutableFromCommand(command), source,
-                    IsApproved(hive, approvedName, name)));
+                    IsApproved(hive, approvedName, name), new StartupApproval(hive == Registry.LocalMachine, approvedName, name)));
             }
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
@@ -64,7 +64,7 @@ public static class AutostartReader
             if (fileName.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
             var target = fileName.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? ShortcutTarget(file) : file;
             entries.Add(new AutostartEntry(Path.GetFileNameWithoutExtension(file), target ?? file, target, source,
-                IsApproved(hive, "StartupFolder", fileName)));
+                IsApproved(hive, "StartupFolder", fileName), new StartupApproval(hive == Registry.LocalMachine, "StartupFolder", fileName)));
         }
     }
 

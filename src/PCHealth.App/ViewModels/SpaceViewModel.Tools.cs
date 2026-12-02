@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Formatting;
 using PCHealth.Core.Scanning;
 
@@ -31,8 +32,15 @@ public sealed record FileRow(FsNode Node, string Name, string SizeText, string M
 public sealed record DuplicateGroupRow(string Header, string Detail, IReadOnlyList<FileRow> Files);
 
 /// <summary>Una ubicación de basura conocida (o una carpeta node_modules) con lo que ocupa.</summary>
+/// <param name="Folders">Lo que vaciaría (o borraría) el modo de acciones; vacío si no se limpia desde aquí.</param>
+/// <param name="Node">La carpeta node_modules en el árbol analizado, para quitarla al borrarla.</param>
 public sealed record JunkRow(string Name, string Category, string SizeText, string SafetyText, Brush SafetyBrush,
-    string Description, string HowTo, string Path, string Detail);
+    string Description, string HowTo, string Path, string Detail,
+    IReadOnlyList<string> Folders, bool DeleteWholeFolder = false, FsNode? Node = null)
+{
+    public bool CanClean => Folders.Count > 0;
+    public string CleanText => DeleteWholeFolder ? "Borrar…" : "Vaciar…";
+}
 
 public sealed record FilterOption<T>(string Label, T Value)
 {
@@ -186,7 +194,10 @@ public sealed partial class SpaceViewModel
             var items = await Task.Run(() => KnownLocations.Measure());
             _junkRows = items.Select(i => new JunkRow(i.Location.Name, i.Location.Category, ByteSize.Format((ulong)i.Bytes),
                 SafetyLabel(i.Location.Safety), SafetyBrush(i.Location.Safety), i.Location.Description, i.Location.HowTo,
-                i.Paths[0], $"{i.Files:N0} archivos · {i.PathText}")).ToList();
+                i.Paths[0], $"{i.Files:N0} archivos · {i.PathText}",
+                i.Location.Safety == CleanupSafety.Safe
+                    ? i.Paths.Select(p => Environment.ExpandEnvironmentVariables(p)).Where(Directory.Exists).ToList()
+                    : [])).ToList();
             ShowJunk();
             var safe = items.Where(i => i.Location.Safety == CleanupSafety.Safe).Sum(i => i.Bytes);
             JunkStatus = $"{ByteSize.Format((ulong)items.Sum(i => i.Bytes))} en {items.Count} ubicaciones · " +
@@ -208,7 +219,7 @@ public sealed partial class SpaceViewModel
                 SafetyLabel(CleanupSafety.Safe), SafetyBrush(CleanupSafety.Safe),
                 "Dependencias de un proyecto de Node.js. Si no estás trabajando en él, sobran.",
                 "Borra la carpeta; «npm install» la vuelve a crear cuando la necesites.",
-                n.FullPath, $"{n.FileCount:N0} archivos · {n.FullPath}")).ToList();
+                n.FullPath, $"{n.FileCount:N0} archivos · {n.FullPath}", [n.FullPath], DeleteWholeFolder: true, Node: n)).ToList();
         ShowJunk();
     }
 
@@ -237,6 +248,75 @@ public sealed partial class SpaceViewModel
         var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         b.Freeze();
         return b;
+    }
+
+    // ================================================================= modo de acciones
+
+    public ActionsService Actions => ActionsService.Instance;
+
+    [RelayCommand]
+    private async Task CleanJunkAsync(JunkRow? row)
+    {
+        if (row is not { CanClean: true }) return;
+        JunkStatus = "Preparando la vista previa…";
+        var result = await Actions.RunAsync(
+            () => row.DeleteWholeFolder ? CacheCleaner.PlanDeleteFolders(row.Name, row.Folders) : CacheCleaner.PlanEmpty(row.Name, row.Folders),
+            plan => CacheCleaner.Execute(plan, Actions.Log));
+        if (result is null)
+        {
+            JunkStatus = "Cancelado: no se ha borrado nada.";
+            return;
+        }
+        if (row.Node is { } node && !Directory.Exists(node.FullPath)) RemoveNode(node);
+        var summary = result.Summary(row.DeleteWholeFolder ? "Borrado" : "Vaciado");
+        if (!row.DeleteWholeFolder) await MeasureJunkAsync();
+        else RefreshNodeModules();
+        JunkStatus = summary;
+    }
+
+    private bool CanRecycleSelected() => HasRealSelection() && SelectedNode?.Parent is { IsVirtual: false };
+
+    /// <summary>Envía a la Papelera lo seleccionado (en el mapa, el árbol, la lista de archivos o los duplicados).</summary>
+    [RelayCommand(CanExecute = nameof(CanRecycleSelected))]
+    private async Task RecycleSelectedAsync()
+    {
+        if (!CanRecycleSelected() || SelectedNode is not { } node) return;
+        var result = await Actions.RunAsync(RecycleBin.Plan([(node.FullPath, node.Size)]), () =>
+            RecycleBin.Execute(RecycleBin.Plan([(node.FullPath, node.Size)]), Actions.Log));
+        if (result is null) return;
+        if (result.Ok) RemoveNode(node);
+        ProgressText = result.Ok
+            ? $"«{node.Name}» está en la Papelera ({ByteSize.Format((ulong)node.Size)}). Vacía la Papelera para liberar el espacio."
+            : $"No se pudo: {result.Errors.FirstOrDefault()}";
+    }
+
+    /// <summary>Quita del árbol algo que ya no está en el disco y refresca mapa, listas y duplicados.</summary>
+    private void RemoveNode(FsNode node)
+    {
+        var parent = node.Parent;
+        node.Detach();
+        SelectedNode = null;
+        var root = TreemapRoot;
+        TreemapRoot = null;
+        TreemapRoot = root is not null && root.IsAttached ? root : parent;
+        foreach (var group in Duplicates.ToList())
+        {
+            var left = group.Files.Where(f => f.Node.IsAttached).ToList();
+            if (left.Count == group.Files.Count) continue;
+            var i = Duplicates.IndexOf(group);
+            if (left.Count < 2) Duplicates.RemoveAt(i);
+            else Duplicates[i] = group with { Files = left };
+        }
+        if (_scanRoot is { } scanRoot)
+        {
+            TreeRoots.Clear();
+            var item = new FolderItemViewModel(scanRoot);
+            TreeRoots.Add(item);
+            item.IsExpanded = true;
+        }
+        RefreshFiles();
+        _nodeModuleRows = _nodeModuleRows.Where(r => r.Node is null || r.Node.IsAttached).ToList();
+        ShowJunk();
     }
 
     /// <summary>Al terminar un análisis: rellena las listas que dependen del árbol.</summary>

@@ -886,6 +886,17 @@
                                     <TextBlock Grid.Column="4" Text="ARRANQUE" Style="{StaticResource Caption}" MinWidth="80" Margin="12,0" TextAlignment="Center"/>
                                     <TextBlock Grid.Column="5" MinWidth="36"/>
                                 </Grid>
+                                <TextBlock Text="{Binding ActionStatus}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="16,6,16,8">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <Trigger Property="Text" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <ItemsControl ItemsSource="{Binding Apps}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:ChromiumAppRow}">
@@ -934,12 +945,25 @@
                                                             <TextBlock Text="Al iniciar" FontSize="11" Foreground="{DynamicResource WarnTextBrush}"/>
                                                         </Border>
                                                     </Grid>
-                                                    <Button Grid.Column="6" Style="{StaticResource FlatButton}" Padding="8,4" MinWidth="36"
-                                                            VerticalAlignment="Center" ToolTip="Abrir la carpeta"
-                                                            Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding}">
-                                                        <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}"/>
-                                                    </Button>
+                                                    <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Visibility="{Binding DataContext.Actions.Enabled, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
+                                                            <Button Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,6,0"
+                                                                    Content="{Binding AutostartActionText}"
+                                                                    Visibility="{Binding CanToggleAutostart, Converter={StaticResource BoolToVis}}"
+                                                                    Command="{Binding DataContext.ToggleAutostartCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    CommandParameter="{Binding}"/>
+                                                            <Button Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,6,0" Content="Desinstalar…"
+                                                                    Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    CommandParameter="{Binding}"/>
+                                                        </StackPanel>
+                                                        <Button Style="{StaticResource FlatButton}" Padding="8,4" MinWidth="36"
+                                                                ToolTip="Abrir la carpeta"
+                                                                Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}"/>
+                                                        </Button>
+                                                    </StackPanel>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -1172,12 +1196,20 @@
                                                                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                                                 <TextBlock Text="{Binding HowTo}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"/>
                                                             </StackPanel>
-                                                            <Button Grid.Column="1" Style="{StaticResource FlatButton}" Padding="8,4" Margin="8,0,0,0"
-                                                                    VerticalAlignment="Top" ToolTip="Abrir en el Explorador"
-                                                                    Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
-                                                                    CommandParameter="{Binding Path}">
-                                                                <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}"/>
-                                                            </Button>
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                                <StackPanel Visibility="{Binding DataContext.Actions.Enabled, RelativeSource={RelativeSource AncestorType=TabControl}, Converter={StaticResource BoolToVis}}">
+                                                                    <Button Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,6,0"
+                                                                            Content="{Binding CleanText}" ToolTip="Ver qué se borraría y confirmar"
+                                                                            Visibility="{Binding CanClean, Converter={StaticResource BoolToVis}}"
+                                                                            Command="{Binding DataContext.CleanJunkCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                            CommandParameter="{Binding}"/>
+                                                                </StackPanel>
+                                                                <Button Style="{StaticResource FlatButton}" Padding="8,4" ToolTip="Abrir en el Explorador"
+                                                                        Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                                        CommandParameter="{Binding Path}">
+                                                                    <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}"/>
+                                                                </Button>
+                                                            </StackPanel>
                                                         </Grid>
                                                     </Border>
                                                 </DataTemplate>
@@ -1233,6 +1265,10 @@
                                     <MenuItem Header="Copiar ruta" Command="{Binding CopySelectedPathCommand}">
                                         <MenuItem.Icon><TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
                                     </MenuItem>
+                                    <MenuItem Header="Enviar a la Papelera…" Command="{Binding RecycleSelectedCommand}"
+                                              Visibility="{Binding Actions.Enabled, Converter={StaticResource BoolToVis}}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
                                     <Separator/>
                                     <MenuItem Header="Subir un nivel" InputGestureText="Retroceso" Command="{Binding ZoomOutCommand}">
                                         <MenuItem.Icon><TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
@@ -1271,6 +1307,14 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Mostrar en el Explorador"/>
+                        </StackPanel>
+                    </Button>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,10,0"
+                            Command="{Binding RecycleSelectedCommand}" ToolTip="Enviar el elemento seleccionado a la Papelera (con vista previa)"
+                            Visibility="{Binding Actions.Enabled, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="A la Papelera"/>
                         </StackPanel>
                     </Button>
                     <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding Breadcrumbs}" VerticalAlignment="Center" Margin="0,0,16,0">

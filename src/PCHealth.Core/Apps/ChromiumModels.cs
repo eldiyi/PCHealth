@@ -34,7 +34,15 @@ public sealed record ChromiumInstall(
     string? MainExe);
 
 /// <summary>Una entrada de arranque automático (Run del registro o carpeta Inicio).</summary>
-public sealed record AutostartEntry(string Name, string Command, string? ExecutablePath, string Source, bool Enabled);
+/// <param name="Approval">Dónde guarda Windows si está activada (para poder desactivarla como el Administrador de tareas).</param>
+public sealed record AutostartEntry(string Name, string Command, string? ExecutablePath, string Source, bool Enabled,
+    StartupApproval? Approval = null);
+
+/// <summary>
+/// Valor de <c>Explorer\StartupApproved\{Subkey}</c> que activa o desactiva una entrada de arranque.
+/// </summary>
+/// <param name="MachineWide">En HKLM (para todos los usuarios: cambiarlo necesita administrador) o en HKCU.</param>
+public sealed record StartupApproval(bool MachineWide, string Subkey, string ValueName);
 
 /// <summary>Una alternativa web para una aplicación de escritorio.</summary>
 public sealed record WebAlternative(string Name, string Url, string? Note);
