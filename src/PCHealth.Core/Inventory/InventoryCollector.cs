@@ -29,6 +29,13 @@ public sealed class InventoryCollector
             CollectedAt: DateTime.Now);
     }
 
+    /// <summary>Solo los volúmenes (más rápido que el inventario completo).</summary>
+    public IReadOnlyList<VolumeInfo> CollectVolumes()
+    {
+        _errors.Clear();
+        return GetVolumes();
+    }
+
     private string GetOperatingSystem()
     {
         var os = Query(CimV2, "SELECT Caption, Version FROM Win32_OperatingSystem", _errors).FirstOrDefault();

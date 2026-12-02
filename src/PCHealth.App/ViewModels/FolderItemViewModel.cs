@@ -53,6 +53,14 @@ public sealed partial class FolderItemViewModel : ObservableObject
     public ObservableCollection<FolderItemViewModel> Children { get; } = [];
 
     [ObservableProperty] private bool _isExpanded;
+    [ObservableProperty] private bool _isSelected;
+
+    /// <summary>Busca el hijo directo que representa a <paramref name="node"/> (cargando los hijos si hace falta).</summary>
+    public FolderItemViewModel? FindChild(FsNode node)
+    {
+        IsExpanded = true;
+        return Children.FirstOrDefault(c => ReferenceEquals(c.Node, node));
+    }
 
     partial void OnIsExpandedChanged(bool value)
     {

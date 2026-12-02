@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -58,6 +59,18 @@ public partial class MainWindow : Window
 
     private void FolderTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         => _vm.Space.OnTreeSelection(e.NewValue as FolderItemViewModel);
+
+    private void Treemap_NodeClicked(object? sender, FsNode node) => _vm.Space.RevealInTree(node);
+
+    /// <summary>Cuando se selecciona un elemento (también desde el mapa), lo hacemos visible.</summary>
+    private void TreeItem_Selected(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(sender, e.OriginalSource)) return; // el evento sube por los padres
+        var item = (TreeViewItem)sender;
+        // Esperamos a que se generen los contenedores recién desplegados antes de desplazar.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => item.BringIntoView());
+        e.Handled = true;
+    }
 
     private void Treemap_ZoomInRequested(object? sender, FsNode node) => _vm.Space.ZoomInto(node);
 

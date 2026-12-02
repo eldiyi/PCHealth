@@ -26,7 +26,7 @@ public sealed class TreemapControl : FrameworkElement
     private readonly DrawingVisual _overlay = new();
     private readonly Dictionary<Color, Brush> _cushions = [];
     private readonly Pen _leafPen;
-    private readonly Brush _folderFrame = Palette.Brush(Color.FromRgb(0x2A, 0x2F, 0x3A));
+    private readonly Pen _folderPen;
 
     private Cell? _rootCell;
     private Dictionary<FsNode, RectD> _rects = [];
@@ -35,8 +35,10 @@ public sealed class TreemapControl : FrameworkElement
 
     public TreemapControl()
     {
-        _leafPen = new Pen(new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)), 0.5);
+        _leafPen = new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0, 0, 0)), 0.5);
         _leafPen.Freeze();
+        _folderPen = new Pen(new SolidColorBrush(Color.FromArgb(0x60, 0x1A, 0x1E, 0x26)), 1);
+        _folderPen.Freeze();
         AddVisualChild(_map);
         AddVisualChild(_overlay);
         ClipToBounds = true;
@@ -88,6 +90,9 @@ public sealed class TreemapControl : FrameworkElement
 
     /// <summary>Doble clic sobre una carpeta: el contenedor decide si hace zoom.</summary>
     public event EventHandler<FsNode>? ZoomInRequested;
+
+    /// <summary>Clic sobre un elemento (archivo o carpeta demasiado pequeña para subdividirse).</summary>
+    public event EventHandler<FsNode>? NodeClicked;
 
     /// <summary>Clic derecho: volver a la carpeta padre.</summary>
     public event EventHandler? ZoomOutRequested;
@@ -155,12 +160,11 @@ public sealed class TreemapControl : FrameworkElement
             return cell;
         }
 
-        // Marco oscuro: los huecos entre hijos dejan ver la estructura de carpetas.
-        dc.DrawRectangle(_folderFrame, null, ToRect(r));
-        var inner = isRoot ? r : r.Deflate(1);
+        // Fondo gris de carpeta: solo se ve donde hay archivos demasiado pequeños para dibujarse.
+        dc.DrawRectangle(Cushion(Palette.Folder), null, ToRect(r));
 
         var children = node.Children.Where(c => c.Size > 0).ToList(); // ya vienen de mayor a menor
-        var rects = SquarifiedLayout.Layout(children.Select(c => (double)c.Size).ToArray(), inner);
+        var rects = SquarifiedLayout.Layout(children.Select(c => (double)c.Size).ToArray(), r);
 
         cell.Children = new List<Cell>(children.Count);
         for (var i = 0; i < children.Count; i++)
@@ -169,6 +173,9 @@ public sealed class TreemapControl : FrameworkElement
             if (cr.Width < MinDraw || cr.Height < MinDraw) continue; // demasiado pequeño para verse
             cell.Children.Add(Build(dc, children[i], cr, isRoot: false));
         }
+
+        // Contorno fino encima de los hijos para distinguir dónde empieza y acaba cada carpeta.
+        if (!isRoot) dc.DrawRectangle(null, _folderPen, ToRect(r));
         return cell;
     }
 
@@ -261,6 +268,7 @@ public sealed class TreemapControl : FrameworkElement
         else
         {
             SelectedNode = path[^1].Node;
+            NodeClicked?.Invoke(this, path[^1].Node);
         }
         e.Handled = true;
     }

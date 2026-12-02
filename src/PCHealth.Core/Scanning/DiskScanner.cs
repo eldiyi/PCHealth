@@ -42,35 +42,77 @@ public sealed class DiskScanner
     public long BytesScanned => Interlocked.Read(ref _bytes);
     public string CurrentPath => _currentPath;
 
+    /// <summary>Nombre del nodo raíz cuando se analizan varias unidades a la vez.</summary>
+    public const string MultiRootName = "Todos los discos";
+
     public Task<ScanResult> ScanAsync(string rootPath, CancellationToken ct = default)
         => Task.Run(() => Scan(rootPath, ct), ct);
 
-    public ScanResult Scan(string rootPath, CancellationToken ct = default)
+    public Task<ScanResult> ScanAsync(IReadOnlyList<string> rootPaths, CancellationToken ct = default)
+        => Task.Run(() => Scan(rootPaths, ct), ct);
+
+    public ScanResult Scan(string rootPath, CancellationToken ct = default) => Scan([rootPath], ct);
+
+    /// <summary>
+    /// Analiza una o varias carpetas. Con varias, cuelgan todas de un nodo virtual
+    /// "Todos los discos" y se recorren en paralelo (cada disco físico trabaja a la vez).
+    /// </summary>
+    public ScanResult Scan(IReadOnlyList<string> rootPaths, CancellationToken ct = default)
     {
-        rootPath = Path.GetFullPath(rootPath);
-        if (!Directory.Exists(rootPath)) throw new DirectoryNotFoundException(rootPath);
+        var paths = rootPaths.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (paths.Count == 0) throw new ArgumentException("No hay ninguna ruta que analizar", nameof(rootPaths));
+        foreach (var p in paths)
+            if (!Directory.Exists(p)) throw new DirectoryNotFoundException(p);
 
         _files = _dirs = _bytes = _inaccessible = 0;
         var sw = Stopwatch.StartNew();
-        var root = new FsNode(rootPath, null, isDirectory: true, 0, Directory.GetLastWriteTimeUtc(rootPath));
 
+        FsNode root;
         var cancelled = false;
-        try
+        if (paths.Count == 1)
         {
-            ScanDirectory(root, rootPath, depth: 0, ct);
+            root = new FsNode(paths[0], null, isDirectory: true, 0, Directory.GetLastWriteTimeUtc(paths[0]));
+            cancelled = RunCancellable(() => ScanDirectory(root, paths[0], depth: 0, ct));
         }
-        catch (OperationCanceledException)
+        else
         {
-            cancelled = true;
-        }
-        catch (AggregateException ae) when (ae.Flatten().InnerExceptions.All(e => e is OperationCanceledException))
-        {
-            // Parallel.ForEach envuelve la cancelación de los hilos hijos.
-            cancelled = true;
+            root = new FsNode(MultiRootName, null, isDirectory: true, 0, DateTime.UtcNow) { IsVirtual = true };
+            var drives = paths.Select(p => new FsNode(p, root, true, 0, Directory.GetLastWriteTimeUtc(p))).ToList();
+            try
+            {
+                cancelled = RunCancellable(() => Parallel.For(0, drives.Count, new ParallelOptions { CancellationToken = ct },
+                    i => ScanDirectory(drives[i], paths[i], depth: 0, ct)));
+            }
+            finally
+            {
+                root.Size = drives.Sum(d => d.Size);
+                root.FileCount = drives.Sum(d => d.FileCount);
+                drives.Sort(static (a, b) => b.Size.CompareTo(a.Size));
+                root.ChildList = drives;
+            }
         }
 
         return new ScanResult(root, sw.Elapsed, FilesScanned, DirectoriesScanned,
             Interlocked.Read(ref _inaccessible), cancelled);
+    }
+
+    /// <summary>Ejecuta el escaneo y devuelve true si se canceló (en vez de propagar la excepción).</summary>
+    private static bool RunCancellable(Action scan)
+    {
+        try
+        {
+            scan();
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            return true;
+        }
+        catch (AggregateException ae) when (ae.Flatten().InnerExceptions.All(e => e is OperationCanceledException))
+        {
+            // Parallel.ForEach envuelve la cancelación de los hilos hijos.
+            return true;
+        }
     }
 
     private readonly record struct Entry(string Name, bool IsDirectory, long Length, DateTime LastWriteUtc, FileAttributes Attributes);

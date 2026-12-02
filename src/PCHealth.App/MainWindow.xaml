@@ -321,11 +321,14 @@
                                 <TextBlock Text="Carpetas" FontWeight="SemiBold" FontSize="14"/>
                             </DockPanel>
                             <TreeView x:Name="FolderTree" ItemsSource="{Binding TreeRoots}" BorderThickness="0"
-                                      SelectedItemChanged="FolderTree_SelectedItemChanged"
-                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                                      SelectedItemChanged="FolderTree_SelectedItemChanged">
+                                <!-- Sin virtualización: cada carpeta lista como mucho 500 hijos, y así
+                                     se puede seleccionar y desplazar hasta un elemento desde el mapa. -->
                                 <TreeView.ItemContainerStyle>
                                     <Style TargetType="TreeViewItem">
                                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                                        <EventSetter Event="Selected" Handler="TreeItem_Selected"/>
                                         <Setter Property="Padding" Value="2,2"/>
                                     </Style>
                                 </TreeView.ItemContainerStyle>
@@ -377,16 +380,17 @@
                 <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS"/>
 
                 <!-- Treemap -->
-                <Border Grid.Row="3" Background="#2A2F3A" CornerRadius="8" Padding="2" ClipToBounds="True">
+                <Border Grid.Row="3" Background="#7F8C9A" CornerRadius="4" ClipToBounds="True">
                     <Grid>
                         <controls:TreemapControl x:Name="Treemap"
                                                  Root="{Binding TreemapRoot}"
                                                  ColorMap="{Binding ExtensionColors}"
                                                  HoveredNode="{Binding HoveredNode}"
                                                  SelectedNode="{Binding SelectedNode}"
+                                                 NodeClicked="Treemap_NodeClicked"
                                                  ZoomInRequested="Treemap_ZoomInRequested"
                                                  ZoomOutRequested="Treemap_ZoomOutRequested"/>
-                        <TextBlock Text="El mapa aparecerá aquí al terminar el análisis." Foreground="#9AA3B2"
+                        <TextBlock Text="El mapa aparecerá aquí al terminar el análisis." Foreground="White"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -409,6 +413,13 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Subir"/>
+                        </StackPanel>
+                    </Button>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,10,0"
+                            Command="{Binding ShowInExplorerCommand}" ToolTip="Abrir el Explorador con el elemento seleccionado">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE838;" FontFamily="Segoe MDL2 Assets" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Mostrar en el Explorador"/>
                         </StackPanel>
                     </Button>
                     <TextBlock DockPanel.Dock="Left" Text="{Binding BreadcrumbText}" FontWeight="SemiBold"

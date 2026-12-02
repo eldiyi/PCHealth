@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -7,11 +8,16 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using PCHealth.App.Theme;
 using PCHealth.Core.Formatting;
+using PCHealth.Core.Inventory;
 using PCHealth.Core.Scanning;
 
 namespace PCHealth.App.ViewModels;
 
-public sealed record DriveOption(string Root, string Display);
+/// <summary>Una opción del desplegable: una unidad o "todos los discos físicos".</summary>
+public sealed record DriveOption(IReadOnlyList<string> Roots, string Display)
+{
+    public string PathText => string.Join("; ", Roots);
+}
 
 public sealed record ExtensionRow(string Extension, string SizeText, double Percent, string CountText, Brush Brush);
 
@@ -21,16 +27,38 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     public SpaceViewModel()
     {
-        Drives = DriveInfo.GetDrives()
-            .Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable)
-            .Select(d => new DriveOption(d.RootDirectory.FullName,
-                $"{d.Name.TrimEnd('\\')}  {d.VolumeLabel}  ·  {ByteSize.Format((ulong)d.TotalFreeSpace)} libres"))
-            .ToList();
+        foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable))
+            Drives.Add(new DriveOption([d.RootDirectory.FullName],
+                $"{d.Name.TrimEnd('\\')}  {d.VolumeLabel}  ·  {ByteSize.Format((ulong)d.TotalFreeSpace)} libres"));
         _selectedDrive = Drives.FirstOrDefault();
-        _targetPath = _selectedDrive?.Root ?? @"C:\";
+        _targetPath = _selectedDrive?.PathText ?? @"C:\";
+        _ = AddAllDrivesOptionAsync();
     }
 
-    public IReadOnlyList<DriveOption> Drives { get; }
+    /// <summary>
+    /// Añade "Todos los discos físicos" usando solo las letras que Windows asocia a un disco
+    /// físico, para no incluir unidades virtuales como Google Drive o discos montados en red.
+    /// </summary>
+    private async Task AddAllDrivesOptionAsync()
+    {
+        try
+        {
+            var volumes = await Task.Run(() => new InventoryCollector().CollectVolumes());
+            var physical = volumes.Where(v => v.DiskNumber is not null).ToList();
+            if (physical.Count < 2) return;
+
+            var free = physical.Aggregate(0UL, (acc, v) => acc + v.FreeBytes);
+            var letters = string.Join(" ", physical.Select(v => v.DriveLetter));
+            Drives.Insert(0, new DriveOption(physical.Select(v => v.DriveLetter + "\\").ToList(),
+                $"Todos los discos físicos ({letters})  ·  {ByteSize.Format(free)} libres"));
+        }
+        catch (Exception ex) when (ex is System.Management.ManagementException or UnauthorizedAccessException)
+        {
+            // Sin WMI simplemente no ofrecemos la opción.
+        }
+    }
+
+    public ObservableCollection<DriveOption> Drives { get; } = [];
     public ObservableCollection<FolderItemViewModel> TreeRoots { get; } = [];
     public ObservableCollection<ExtensionRow> Extensions { get; } = [];
 
@@ -56,6 +84,7 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HoverText))]
+    [NotifyCanExecuteChangedFor(nameof(ShowInExplorerCommand))]
     private FsNode? _selectedNode;
 
     [ObservableProperty] private IReadOnlyDictionary<string, Color> _extensionColors = new Dictionary<string, Color>();
@@ -75,13 +104,14 @@ public sealed partial class SpaceViewModel : ObservableObject
 
     partial void OnSelectedDriveChanged(DriveOption? value)
     {
-        if (value is not null) TargetPath = value.Root;
+        if (value is not null) TargetPath = value.PathText;
     }
 
     [RelayCommand]
     private void Browse()
     {
-        var dialog = new OpenFolderDialog { Title = "Carpeta a analizar", InitialDirectory = TargetPath };
+        var initial = TargetPath.Split(';')[0].Trim();
+        var dialog = new OpenFolderDialog { Title = "Carpeta a analizar", InitialDirectory = initial };
         if (dialog.ShowDialog() == true) TargetPath = dialog.FolderName;
     }
 
@@ -90,9 +120,12 @@ public sealed partial class SpaceViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanScan))]
     public async Task ScanAsync()
     {
-        if (!Directory.Exists(TargetPath))
+        // Se admiten varias rutas separadas por ";" (así funciona "Todos los discos físicos").
+        var paths = TargetPath.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (paths.Length == 0) return;
+        if (paths.FirstOrDefault(p => !Directory.Exists(p)) is { } missing)
         {
-            ProgressText = $"No existe la carpeta: {TargetPath}";
+            ProgressText = $"No existe la carpeta: {missing}";
             return;
         }
 
@@ -108,7 +141,7 @@ public sealed partial class SpaceViewModel : ObservableObject
 
         try
         {
-            var result = await scanner.ScanAsync(TargetPath, _cts.Token);
+            var result = await scanner.ScanAsync(paths, _cts.Token);
             ShowResult(result);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -142,9 +175,51 @@ public sealed partial class SpaceViewModel : ObservableObject
         if (node.IsDirectory && node.Children.Count > 0) TreemapRoot = node;
     }
 
+    private FolderItemViewModel? _revealTarget;
+
+    /// <summary>
+    /// Clic en el mapa: despliega el árbol hasta ese elemento y lo selecciona.
+    /// Si está entre los que no se listan (más de 500 en una carpeta) se queda en su carpeta.
+    /// </summary>
+    public void RevealInTree(FsNode node)
+    {
+        var chain = new List<FsNode>();
+        for (var n = node; n is not null; n = n.Parent) chain.Add(n);
+        chain.Reverse();
+
+        var item = TreeRoots.FirstOrDefault();
+        if (item is null || !ReferenceEquals(item.Node, chain[0])) return;
+        for (var i = 1; i < chain.Count; i++)
+        {
+            var next = item.FindChild(chain[i]);
+            if (next is null) break;
+            item = next;
+        }
+
+        // Esta selección viene del mapa: no debe cambiar la carpeta que muestra el mapa.
+        if (item.IsSelected) return;
+        _revealTarget = item;
+        item.IsSelected = true;
+    }
+
+    private bool CanShowInExplorer() => SelectedNode is { IsVirtual: false };
+
+    /// <summary>Abre el Explorador de Windows con el elemento seleccionado marcado.</summary>
+    [RelayCommand(CanExecute = nameof(CanShowInExplorer))]
+    private void ShowInExplorer()
+    {
+        if (SelectedNode is not { } n) return;
+        Process.Start("explorer.exe", $"/select,\"{n.FullPath}\"");
+    }
+
     /// <summary>Al seleccionar en el árbol: el mapa muestra esa carpeta (o la de ese archivo).</summary>
     public void OnTreeSelection(FolderItemViewModel? item)
     {
+        if (item is not null && ReferenceEquals(item, _revealTarget))
+        {
+            _revealTarget = null;
+            return;
+        }
         if (item?.Node is not { } node) return;
         SelectedNode = node;
         var folder = node.IsDirectory && node.Children.Count > 0 ? node : node.Parent;

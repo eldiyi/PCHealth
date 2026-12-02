@@ -49,8 +49,11 @@ public sealed class FsNode
         }
     }
 
+    /// <summary>Nodo agrupador sin carpeta real detrás (p. ej. "Todos los discos").</summary>
+    public bool IsVirtual { get; internal init; }
+
     /// <summary>Ruta completa reconstruida desde la raíz (no se guarda para ahorrar memoria).</summary>
-    public string FullPath => Parent is null ? Name : Path.Combine(Parent.FullPath, Name);
+    public string FullPath => Parent is null || Parent.IsVirtual ? Name : Path.Combine(Parent.FullPath, Name);
 
     /// <summary>Porcentaje que ocupa este nodo dentro de su carpeta padre.</summary>
     public double PercentOfParent => Parent is { Size: > 0 } p ? 100.0 * Size / p.Size : 100;
