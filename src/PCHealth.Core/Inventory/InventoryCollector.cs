@@ -67,31 +67,46 @@ public sealed class InventoryCollector
         if (os is null) return null;
 
         var modules = Query(CimV2,
-                "SELECT BankLabel, DeviceLocator, Manufacturer, PartNumber, Capacity, ConfiguredClockSpeed, Speed FROM Win32_PhysicalMemory",
+                "SELECT BankLabel, DeviceLocator, Manufacturer, PartNumber, Capacity, ConfiguredClockSpeed, Speed, FormFactor FROM Win32_PhysicalMemory",
                 _errors)
             .Select(m => new MemoryModuleInfo(
-                Slot: $"{m.Str("BankLabel")} {m.Str("DeviceLocator")}".Trim(),
+                BankLabel: m.Str("BankLabel"),
+                DeviceLocator: m.Str("DeviceLocator"),
                 Manufacturer: m.Str("Manufacturer"),
                 PartNumber: m.Str("PartNumber"),
                 CapacityBytes: m.U64("Capacity"),
-                SpeedMHz: m.I32("ConfiguredClockSpeed") is > 0 and var s ? s : m.I32("Speed")))
+                RatedSpeedMHz: m.I32("Speed"),
+                ConfiguredSpeedMHz: m.I32("ConfiguredClockSpeed"),
+                FormFactor: m.I32("FormFactor")))
             .ToList();
+
+        // Ranuras de la placa: solo los arrays de memoria del sistema (Use = 3).
+        var slots = Query(CimV2, "SELECT MemoryDevices, Use FROM Win32_PhysicalMemoryArray", _errors)
+            .Where(a => a.I32("Use") == 3)
+            .Sum(a => a.I32("MemoryDevices"));
 
         // WMI devuelve estos dos valores en KB.
         return new MemoryInfo(
             TotalBytes: os.U64("TotalVisibleMemorySize") * 1024,
             AvailableBytes: os.U64("FreePhysicalMemory") * 1024,
-            Modules: modules);
+            Modules: modules,
+            SlotCount: slots > 0 ? slots : null);
     }
 
-    private List<GpuInfo> GetGpus() =>
-        Query(CimV2, "SELECT Name, DriverVersion, AdapterRAM FROM Win32_VideoController", _errors)
-            .Select(g => new GpuInfo(
-                Name: g.Str("Name"),
-                DriverVersion: g.Str("DriverVersion"),
-                // AdapterRAM es uint32: se satura en 4 GB. Lo afinaremos con los sensores (fase 5).
-                AdapterRamBytes: g.U64("AdapterRAM") is > 0 and var r ? r : null))
+    private List<GpuInfo> GetGpus()
+    {
+        var vramByName = GpuMemoryReader.ReadDedicatedMemory();
+        return Query(CimV2, "SELECT Name, DriverVersion, AdapterRAM FROM Win32_VideoController", _errors)
+            .Select(g =>
+            {
+                var name = g.Str("Name");
+                // AdapterRAM es uint32 y se satura en 4 GB: preferimos el valor de 64 bits del registro.
+                ulong? ram = vramByName.TryGetValue(name, out var r64) && r64 > 0 ? r64
+                    : g.U64("AdapterRAM") is > 0 and var r32 ? r32 : null;
+                return new GpuInfo(name, g.Str("DriverVersion"), ram);
+            })
             .ToList();
+    }
 
     private List<PhysicalDiskInfo> GetPhysicalDisks() =>
         Query(Storage,

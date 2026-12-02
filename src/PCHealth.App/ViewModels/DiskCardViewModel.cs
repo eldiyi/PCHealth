@@ -2,6 +2,7 @@ using System.Windows.Media;
 using PCHealth.App.Theme;
 using PCHealth.Core.Formatting;
 using PCHealth.Core.Models;
+using PCHealth.Core.Smart;
 
 namespace PCHealth.App.ViewModels;
 
@@ -60,7 +61,7 @@ public sealed class DiskCardViewModel
 
         var temp = smart?.TemperatureCelsius;
         Temperature = temp is { } t ? $"{t} °C" : "— °C";
-        TemperatureBrush = Palette.Brush(Palette.ForTemperature(temp));
+        TemperatureBrush = Palette.Brush(Palette.ForTemperature(temp, TemperatureThresholds.For(disk.MediaType, disk.BusType)));
 
         var details = new List<InfoRow>
         {

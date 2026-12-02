@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Formatting;
 using PCHealth.Core.Inventory;
 using PCHealth.Core.Models;
@@ -38,13 +39,19 @@ Header("Memoria");
 if (inv.Memory is { } mem)
 {
     Console.WriteLine($"  {Bar(mem.UsedPercent)} {ByteSize.Format(mem.UsedBytes)} de {ByteSize.Format(mem.TotalBytes)} en uso");
+    if (mem.SlotCount is { } slots)
+        Console.WriteLine($"  {mem.Modules.Count} de {slots} ranuras ocupadas");
     foreach (var m in mem.Modules)
-        Console.WriteLine($"  · {m.Slot,-20} {ByteSize.Format(m.CapacityBytes),-9} {m.SpeedMHz} MHz  {m.Manufacturer} {m.PartNumber}");
+    {
+        var speed = m.RatedSpeedMHz > m.SpeedMHz ? $"{m.SpeedMHz} MT/s (admite {m.RatedSpeedMHz})" : $"{m.SpeedMHz} MT/s";
+        Console.WriteLine($"  · {m.Slot,-20} {ByteSize.Format(m.CapacityBytes),-9} {speed}  {m.Manufacturer} {m.PartNumber}");
+    }
 }
 
 Header("Gráficos");
 foreach (var g in inv.Gpus)
-    Console.WriteLine($"  {g.Name} · driver {g.DriverVersion}");
+    Console.WriteLine($"  {g.Name}" + (g.AdapterRamBytes is { } vram ? $" · {ByteSize.Format(vram)}" : "") +
+                      $" · driver {g.DriverVersion}");
 
 var isAdmin = SmartReader.IsAdministrator();
 var smartByDisk = SmartReader.ReadAll(inv.Disks).ToDictionary(r => r.DiskNumber);
@@ -78,10 +85,34 @@ if (orphanVolumes.Count > 0)
     foreach (var v in orphanVolumes) PrintVolume(v, indent: "  ");
 }
 
-if (collector.Errors.Count > 0)
+var storageCollector = new StorageCollector();
+var findings = HardwareChecks.Evaluate(inv, storageCollector.Collect(inv.Volumes));
+if (findings.Count > 0)
+{
+    Header("Recomendaciones");
+    foreach (var f in findings)
+    {
+        var (label, color) = f.Severity switch
+        {
+            Severity.Critical => ("CRÍTICO", ConsoleColor.Red),
+            Severity.Warning => ("AVISO", ConsoleColor.Yellow),
+            Severity.Suggestion => ("SUGERENCIA", ConsoleColor.Cyan),
+            _ => ("INFO", ConsoleColor.Gray),
+        };
+        WriteColored($"  [{label}] ", color);
+        Console.WriteLine(f.Title);
+        if (f.Subject is { } subject) WriteColored($"      {subject}\n", ConsoleColor.DarkGray);
+        Console.WriteLine($"      {f.WhyItMatters}");
+        if (f.HowToFix is { } fix) Console.WriteLine($"      → {fix}");
+        Console.WriteLine();
+    }
+}
+
+var errors = collector.Errors.Concat(storageCollector.Errors).ToList();
+if (errors.Count > 0)
 {
     Header("Avisos");
-    foreach (var e in collector.Errors) WriteColored($"  {e}\n", ConsoleColor.DarkYellow);
+    foreach (var e in errors) WriteColored($"  {e}\n", ConsoleColor.DarkYellow);
 }
 
 Console.WriteLine();

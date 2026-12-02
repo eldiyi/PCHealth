@@ -1,5 +1,7 @@
 using System.Windows.Media;
+using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Models;
+using PCHealth.Core.Smart;
 
 namespace PCHealth.App.Theme;
 
@@ -40,12 +42,15 @@ public static class Palette
         _ => Unknown,
     };
 
-    public static Color ForTemperature(int? celsius) => celsius switch
+    /// <summary>Color de una temperatura según los umbrales de ese tipo de disco.</summary>
+    public static Color ForTemperature(int? celsius, TemperatureThresholds limits) => ForLevel(limits.Classify(celsius));
+
+    public static Color ForSeverity(Severity s) => s switch
     {
-        null => Unknown,
-        < 50 => Good,
-        < 60 => Caution,
-        _ => Bad,
+        Severity.Critical => Bad,
+        Severity.Warning => Caution,
+        Severity.Suggestion => Color.FromRgb(0x2F, 0x6F, 0xEB),
+        _ => Unknown,
     };
 
     public static Color ForUsage(double percent) => percent switch

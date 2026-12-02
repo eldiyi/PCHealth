@@ -47,7 +47,8 @@ public static class HealthEvaluator
         }
 
         var temp = GetAtaTemperature(attrs);
-        if (temp is > 60) Raise(HealthLevel.Caution, $"Temperatura alta: {temp} °C");
+        var limits = isSsd ? TemperatureThresholds.SataSsd : TemperatureThresholds.Hdd;
+        if (temp >= limits.Hot) Raise(HealthLevel.Caution, $"Temperatura alta: {temp} °C (límite {limits.Hot} °C)");
 
         return new HealthAssessment(level, healthPercent, reasons);
     }
@@ -78,7 +79,9 @@ public static class HealthEvaluator
         else if (log.PercentageUsed >= 90) Raise(HealthLevel.Caution, $"Vida útil casi agotada ({log.PercentageUsed}% usado)");
 
         if (log.MediaErrors > 0) Raise(HealthLevel.Caution, $"Errores de integridad del medio: {log.MediaErrors}");
-        if (log.TemperatureCelsius > 75) Raise(HealthLevel.Caution, $"Temperatura alta: {log.TemperatureCelsius} °C");
+        var limits = TemperatureThresholds.Nvme;
+        if (log.TemperatureCelsius >= limits.Hot)
+            Raise(HealthLevel.Caution, $"Temperatura alta: {log.TemperatureCelsius} °C (límite {limits.Hot} °C)");
 
         var healthPercent = Math.Max(0, 100 - log.PercentageUsed);
         return new HealthAssessment(level, healthPercent, reasons);

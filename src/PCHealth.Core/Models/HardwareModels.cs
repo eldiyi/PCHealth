@@ -22,18 +22,34 @@ public sealed record CpuInfo(
 public sealed record MemoryInfo(
     ulong TotalBytes,
     ulong AvailableBytes,
-    IReadOnlyList<MemoryModuleInfo> Modules)
+    IReadOnlyList<MemoryModuleInfo> Modules,
+    int? SlotCount = null)
 {
     public ulong UsedBytes => TotalBytes - AvailableBytes;
     public double UsedPercent => TotalBytes == 0 ? 0 : 100.0 * UsedBytes / TotalBytes;
 }
 
+/// <summary>Un módulo de RAM según SMBIOS (Win32_PhysicalMemory).</summary>
+/// <param name="RatedSpeedMHz">Velocidad máxima que declara el módulo (<c>Speed</c>), en MT/s.</param>
+/// <param name="ConfiguredSpeedMHz">Velocidad a la que funciona ahora (<c>ConfiguredClockSpeed</c>), en MT/s.</param>
+/// <param name="FormFactor">Código SMBIOS: 8 = DIMM, 12 = SODIMM; otros suelen ser memoria soldada.</param>
 public sealed record MemoryModuleInfo(
-    string Slot,
+    string BankLabel,
+    string DeviceLocator,
     string Manufacturer,
     string PartNumber,
     ulong CapacityBytes,
-    int SpeedMHz);
+    int RatedSpeedMHz,
+    int ConfiguredSpeedMHz,
+    int FormFactor = 0)
+{
+    public string Slot => $"{BankLabel} {DeviceLocator}".Trim();
+
+    /// <summary>Velocidad efectiva: la configurada si se conoce, si no la nominal.</summary>
+    public int SpeedMHz => ConfiguredSpeedMHz > 0 ? ConfiguredSpeedMHz : RatedSpeedMHz;
+
+    public bool IsSocketed => FormFactor is 8 or 12;
+}
 
 public sealed record GpuInfo(
     string Name,
