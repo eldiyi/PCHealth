@@ -24,6 +24,11 @@ public sealed partial class MainViewModel : ObservableObject
     public SpaceViewModel Space { get; } = new();
     public ActionsService Actions => ActionsService.Instance;
 
+    public MainViewModel() => Actions.CleanupDone += async (_, _) =>
+    {
+        if (RefreshCommand.CanExecute(null)) await RefreshAsync();
+    };
+
     [ObservableProperty] private int _selectedTab;
 
     /// <summary>Versión nueva publicada en GitHub, si la hay (se mira una vez al abrir).</summary>

@@ -17,8 +17,9 @@ namespace PCHealth.App.ViewModels;
 public sealed record StatusCardRow(string Icon, string Title, string Value, string Detail, string LevelText, Brush Brush);
 
 /// <summary>Una de «las 3 cosas que deberías hacer».</summary>
-public sealed record ActionRow(int Number, string Title, string HowToFix, string? Gain, Brush Brush)
+public sealed record ActionRow(int Number, string Title, string HowToFix, string? Gain, Brush Brush, IReadOnlyList<Remedy> Remedies)
 {
+    public bool HasRemedies => Remedies.Count > 0;
     public bool HasGain => !string.IsNullOrEmpty(Gain);
 }
 
@@ -89,7 +90,8 @@ public sealed partial class OverviewViewModel : ObservableObject
         Actions.Clear();
         var n = 1;
         foreach (var f in overview.TopActions)
-            Actions.Add(new ActionRow(n++, f.Title, f.HowToFix ?? "", GainText(f.Impact), Palette.Brush(Palette.ForSeverity(f.Severity))));
+            Actions.Add(new ActionRow(n++, f.Title, f.HowToFix ?? "", GainText(f.Impact), Palette.Brush(Palette.ForSeverity(f.Severity)),
+                f.Remedies ?? []));
         HasActions = Actions.Count > 0;
         HasData = true;
         ExportStatus = "";

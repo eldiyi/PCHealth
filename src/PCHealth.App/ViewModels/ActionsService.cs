@@ -4,6 +4,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCHealth.Core.Actions;
+using PCHealth.Core.Diagnostics;
 
 namespace PCHealth.App.ViewModels;
 
@@ -77,6 +78,56 @@ public sealed partial class ActionsService : ObservableObject
             return new ActionResult(0, 1, 0, [ex.Message]);
         }
         return await RunAsync(built, () => execute(built));
+    }
+
+    /// <summary>Se ha borrado algo desde un hallazgo: conviene volver a analizar.</summary>
+    public event EventHandler? CleanupDone;
+
+    /// <summary>Atajo de un hallazgo: abrir la carpeta o la Papelera, o vaciarlas (con vista previa).</summary>
+    [RelayCommand]
+    private async Task RunRemedyAsync(Remedy? remedy)
+    {
+        if (remedy is null) return;
+        try
+        {
+            switch (remedy.Kind)
+            {
+                case RemedyKind.OpenFolder when remedy.Target is { } path:
+                    if (Directory.Exists(path)) Process.Start("explorer.exe", $"\"{path}\"");
+                    else if (File.Exists(path)) Process.Start("explorer.exe", $"/select,\"{path}\"");
+                    else if (Path.GetDirectoryName(path) is { } parent && Directory.Exists(parent)) Process.Start("explorer.exe", $"\"{parent}\"");
+                    else MessageBox.Show($"Ya no existe: {path}", "Abrir la carpeta");
+                    return;
+                case RemedyKind.OpenRecycleBin:
+                    Process.Start("explorer.exe", "shell:RecycleBinFolder");
+                    return;
+                case RemedyKind.OpenSettings when remedy.Target is { } uri:
+                    Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                    return;
+            }
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show($"No se ha podido abrir: {ex.Message}", remedy.Label);
+            return;
+        }
+
+        if (!remedy.IsDestructive) return;
+        if (!Enabled)
+        {
+            Enabled = true; // pide confirmación para activar el modo de acciones
+            if (!Enabled) return;
+        }
+        var (result, verb) = remedy.Kind switch
+        {
+            RemedyKind.EmptyRecycleBin => (await RunAsync(RecycleBin.PlanEmpty, _ => RecycleBin.Empty(Log)), "Papelera vaciada"),
+            _ => (await RunAsync(() => CacheCleaner.PlanEmpty(remedy.Target ?? remedy.Label, remedy.Paths ?? []),
+                plan => CacheCleaner.Execute(plan, Log)), "Vaciado"),
+        };
+        if (result is null) return;
+        MessageBox.Show(Application.Current?.MainWindow!, result.Summary(verb), remedy.Label.TrimEnd('…'),
+            MessageBoxButton.OK, result.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        if (result.Done > 0 || result.FreedBytes > 0) CleanupDone?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

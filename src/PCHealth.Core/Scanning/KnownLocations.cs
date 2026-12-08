@@ -307,7 +307,8 @@ public static class KnownLocations
 
     // ------------------------------------------------------------------ papelera
 
-    private static (long Bytes, long Files)? RecycleBinSize()
+    /// <summary>Lo que ocupa la Papelera de todas las unidades, o null si no se puede saber.</summary>
+    public static (long Bytes, long Files)? RecycleBinSize()
     {
         var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf<SHQUERYRBINFO>() };
         try

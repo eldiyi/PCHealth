@@ -231,6 +231,16 @@ public sealed class SpaceAdvancedTests : IDisposable
         Assert.Contains("WSL", f.Single(x => x.CheckId == "space.junk.virtual-disks").Title);
         Assert.Equal(4, f.Count); // hiberfil.sys es normal: no genera aviso
 
+        // Atajos: vaciar las cachés seguras (y solo esas), abrir y vaciar la Papelera, ver los discos virtuales.
+        var empty = caches.Remedies!.Single(r => r.Kind == RemedyKind.EmptyFolders);
+        Assert.Equal(["t", "s"], empty.Paths!);
+        Assert.True(empty.IsDestructive);
+        var bin = f.Single(x => x.CheckId == "space.junk.review").Remedies!;
+        Assert.Contains(bin, r => r.Kind == RemedyKind.OpenRecycleBin);
+        Assert.Contains(bin, r => r.Kind == RemedyKind.EmptyRecycleBin);
+        Assert.Equal("w", f.Single(x => x.CheckId == "space.junk.windows-old").Remedies!.Single(r => r.Kind == RemedyKind.OpenFolder).Target);
+        Assert.Equal("v", f.Single(x => x.CheckId == "space.junk.virtual-disks").Remedies!.Single().Target);
+
         Assert.Empty(JunkCheck.Evaluate([new JunkItem(L("temp.user"), ["t"], 100L << 20, 1, null)]));
     }
 

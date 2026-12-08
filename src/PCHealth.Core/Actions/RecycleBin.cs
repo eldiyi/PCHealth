@@ -28,6 +28,30 @@ public static class RecycleBin
         return new ActionResult(done, plan.Items.Count - done, 0, errors);
     }
 
+    /// <summary>Vaciar la Papelera de todas las unidades.</summary>
+    public static ActionPlan PlanEmpty()
+    {
+        var size = Scanning.KnownLocations.RecycleBinSize();
+        return new ActionPlan("Vaciar la Papelera",
+            "Se borra definitivamente todo lo que hay en la Papelera de reciclaje de todas las unidades y se libera el espacio.",
+            "No se puede deshacer: revisa antes que no haya nada que quieras recuperar (botón «Abrir la Papelera»).",
+            "Vaciar la Papelera",
+            [new PlannedItem("Papelera de reciclaje", size?.Bytes ?? 0, size is { } s ? $"{s.Files:N0} elementos" : null)]);
+    }
+
+    public static ActionResult Empty(ActionLog log)
+    {
+        var before = Scanning.KnownLocations.RecycleBinSize();
+        if (before is { Files: 0 }) return new ActionResult(0, 0, 0, []);
+        var rc = SHEmptyRecycleBin(IntPtr.Zero, null, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND);
+        var after = Scanning.KnownLocations.RecycleBinSize();
+        var freed = Math.Max(0, (before?.Bytes ?? 0) - (after?.Bytes ?? 0));
+        var ok = rc == 0 || after is { Files: 0 };
+        var error = ok ? null : $"error {rc:X}";
+        log.Write([new ActionLogEntry(DateTime.Now, "Vaciar Papelera", "Papelera de reciclaje", ok, error ?? Formatting.ByteSize.Format((ulong)freed))]);
+        return ok ? new ActionResult(1, 0, freed, []) : new ActionResult(0, 1, freed, [$"Papelera: {error}"]);
+    }
+
     /// <summary>Null si ha ido bien; si no, el motivo.</summary>
     public static string? Send(string path)
     {
@@ -62,4 +86,9 @@ public static class RecycleBin
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
+
+    private const uint SHERB_NOCONFIRMATION = 0x1, SHERB_NOPROGRESSUI = 0x2, SHERB_NOSOUND = 0x4;
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? pszRootPath, uint dwFlags);
 }

@@ -157,6 +157,30 @@
                                                                Foreground="{DynamicResource MutedBrush}"/>
                                                     <TextBlock Text="{Binding Gain}" Foreground="{Binding Brush}" FontSize="12" FontWeight="SemiBold"
                                                                Margin="0,4,0,0" Visibility="{Binding HasGain, Converter={StaticResource BoolToVis}}"/>
+                                                    <ItemsControl ItemsSource="{Binding Remedies}" Margin="0,8,0,0"
+                                                                  Visibility="{Binding HasRemedies, Converter={StaticResource BoolToVis}}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="{Binding Label}" Padding="10,4" Margin="0,0,6,4"
+                                                                        Command="{Binding RunRemedyCommand, Source={x:Static vm:ActionsService.Instance}}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                                                            <Setter Property="ToolTip" Value="Abrir en Windows"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsDestructive}" Value="True">
+                                                                                    <Setter Property="ToolTip" Value="Ver qué se borraría y confirmar (modo de acciones)"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
                                                 </StackPanel>
                                             </DockPanel>
                                         </Border>
@@ -292,6 +316,7 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="{x:Type vm:FindingRow}">
                                                     <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,4">
+<StackPanel>
                                                         <Expander>
                                                             <Expander.Header>
                                                                 <StackPanel>
@@ -316,6 +341,31 @@
                                                                 </StackPanel>
                                                             </Border>
                                                         </Expander>
+<ItemsControl ItemsSource="{Binding Remedies}" Margin="12,6,0,2"
+                                                                  Visibility="{Binding HasRemedies, Converter={StaticResource BoolToVis}}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="{Binding Label}" Padding="10,4" Margin="0,0,6,4"
+                                                                        Command="{Binding RunRemedyCommand, Source={x:Static vm:ActionsService.Instance}}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                                                            <Setter Property="ToolTip" Value="Abrir en Windows"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsDestructive}" Value="True">
+                                                                                    <Setter Property="ToolTip" Value="Ver qué se borraría y confirmar (modo de acciones)"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+</StackPanel>
                                                     </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

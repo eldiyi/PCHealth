@@ -19,6 +19,11 @@ public sealed class JunkCheck(Func<CancellationToken, IReadOnlyList<JunkItem>>? 
 
     protected override IEnumerable<Finding> Evaluate(IReadOnlyList<JunkItem> data, DiagnosticContext ctx) => Evaluate(data);
 
+    /// <summary>Configuración → Sistema → Almacenamiento (desde ahí, «Archivos temporales»).</summary>
+    public const string StorageSettings = "ms-settings:storagesense";
+
+    private static Remedy OpenFolder(string path, string label = "Abrir la carpeta") => new(RemedyKind.OpenFolder, label, path);
+
     public static IEnumerable<Finding> Evaluate(IReadOnlyList<JunkItem> items)
     {
         static string Size(long b) => ByteSize.Format((ulong)b);
@@ -35,13 +40,18 @@ public sealed class JunkCheck(Func<CancellationToken, IReadOnlyList<JunkItem>>? 
                 "Configuración → Sistema → Almacenamiento → Archivos temporales. El detalle de cada carpeta y cómo vaciarla está en " +
                 "la pestaña Espacio en disco → Basura conocida.",
                 List(safe.Take(6)),
-                new Impact(DiskBytes: (ulong)safeBytes));
+                new Impact(DiskBytes: (ulong)safeBytes),
+                [
+                    new Remedy(RemedyKind.EmptyFolders, "Vaciar temporales y cachés…", "temporales y cachés", safe.SelectMany(i => i.Paths).ToList()),
+                    new Remedy(RemedyKind.OpenSettings, "Abrir Archivos temporales", StorageSettings),
+                ]);
 
         if (items.FirstOrDefault(i => i.Location.Id == "windows-old") is { } old)
             yield return new Finding("space.junk.windows-old", Severity.Suggestion,
                 $"La instalación anterior de Windows ocupa {Size(old.Bytes)}",
                 old.Location.Description + " Si llevas días con la versión nueva y todo funciona, ya no la necesitas.",
-                old.Location.HowTo, old.PathText, new Impact(DiskBytes: (ulong)old.Bytes));
+                old.Location.HowTo, old.PathText, new Impact(DiskBytes: (ulong)old.Bytes),
+                [new Remedy(RemedyKind.OpenSettings, "Abrir Archivos temporales", StorageSettings), OpenFolder(old.Paths[0])]);
 
         var review = items.Where(i => i.Location.Id is "memory-dump" or "recycle-bin" && i.Bytes >= GB).ToList();
         if (review.Count > 0)
@@ -49,7 +59,10 @@ public sealed class JunkCheck(Func<CancellationToken, IReadOnlyList<JunkItem>>? 
                 review.Count == 1 ? $"{review[0].Location.Name}: {Size(review[0].Bytes)}" : $"{Size(review.Sum(i => i.Bytes))} en papelera y volcados de memoria",
                 string.Join(" ", review.Select(i => i.Location.Description)),
                 string.Join(" ", review.Select(i => i.Location.HowTo)),
-                List(review), new Impact(DiskBytes: (ulong)review.Sum(i => i.Bytes)));
+                List(review), new Impact(DiskBytes: (ulong)review.Sum(i => i.Bytes)),
+                review.SelectMany(i => i.Location.Id == "recycle-bin"
+                    ? new[] { new Remedy(RemedyKind.OpenRecycleBin, "Abrir la Papelera"), new Remedy(RemedyKind.EmptyRecycleBin, "Vaciar la Papelera…") }
+                    : [OpenFolder(i.Paths[0], "Ver el volcado")]).ToList());
 
         var disks = items.Where(i => i.Location.Category == KnownLocations.Virtualization && i.Bytes >= 20 * GB).ToList();
         if (disks.Count > 0)
@@ -57,6 +70,7 @@ public sealed class JunkCheck(Func<CancellationToken, IReadOnlyList<JunkItem>>? 
                 $"Los discos virtuales de {string.Join(" y ", disks.Select(d => d.Location.Id == "vm.wsl" ? "WSL" : "Docker"))} ocupan {Size(disks.Sum(d => d.Bytes))}",
                 "Crecen cuando guardas cosas dentro, pero no encogen al borrarlas: puede que buena parte sea espacio libre por dentro.",
                 string.Join(" ", disks.Select(d => d.Location.HowTo)),
-                string.Join(" · ", disks.SelectMany(d => d.Paths)));
+                string.Join(" · ", disks.SelectMany(d => d.Paths)),
+                Remedies: disks.Select(d => OpenFolder(d.Paths[0], d.Location.Id == "vm.wsl" ? "Ver el disco de WSL" : "Ver el disco de Docker")).ToList());
     }
 }

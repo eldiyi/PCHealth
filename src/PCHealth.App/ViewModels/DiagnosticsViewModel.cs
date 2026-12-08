@@ -7,8 +7,10 @@ using PCHealth.Core.Diagnostics;
 namespace PCHealth.App.ViewModels;
 
 /// <summary>Un hallazgo ya preparado para mostrarse.</summary>
-public sealed record FindingRow(string SeverityText, Brush Brush, string Title, string WhyItMatters, string? HowToFix, string? Subject)
+public sealed record FindingRow(string SeverityText, Brush Brush, string Title, string WhyItMatters, string? HowToFix, string? Subject,
+    IReadOnlyList<Remedy> Remedies)
 {
+    public bool HasRemedies => Remedies.Count > 0;
     public bool HasHowToFix => !string.IsNullOrEmpty(HowToFix);
     public bool HasSubject => !string.IsNullOrEmpty(Subject);
 
@@ -22,7 +24,7 @@ public sealed record FindingRow(string SeverityText, Brush Brush, string Title, 
 
     public static FindingRow From(Finding f) => new(
         SeverityLabel(f.Severity), Palette.Brush(Palette.ForSeverity(f.Severity)),
-        f.Title, f.WhyItMatters, f.HowToFix, f.Subject);
+        f.Title, f.WhyItMatters, f.HowToFix, f.Subject, f.Remedies ?? []);
 }
 
 /// <summary>Una comprobación que no ha dado hallazgos, o que no se pudo hacer.</summary>
