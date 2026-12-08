@@ -61,7 +61,7 @@ public static class CacheCleaner
                 errors.Add($"{item.Path}: {error}");
             }
             entries.Add(new ActionLogEntry(DateTime.Now, "Borrar", item.Path, error is null,
-                error is null ? ByteSize.Format((ulong)bytes) : $"{error} ({ByteSize.Format((ulong)bytes)} borrados)"));
+                error is null ? ByteSize.Format((ulong)bytes) : $"{error} ({ByteSize.Format((ulong)bytes)} borrados)", bytes));
         }
         log.Write(entries);
         return new ActionResult(done, failed, freed, errors);

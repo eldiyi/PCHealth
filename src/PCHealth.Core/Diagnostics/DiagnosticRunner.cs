@@ -49,6 +49,8 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         new Checks.BatteryCheck(),
         new Checks.WindowsSettingsCheck(),
         new Checks.GpuDriverCheck(),
+        new Checks.UpdatesCheck(),
+        new Checks.SecurityCheck(),
     ];
 
     public static DiagnosticRunner CreateDefault() => new(DefaultChecks);

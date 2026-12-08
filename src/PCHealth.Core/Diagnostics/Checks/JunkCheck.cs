@@ -22,7 +22,7 @@ public sealed class JunkCheck(Func<CancellationToken, IReadOnlyList<JunkItem>>? 
     /// <summary>Configuración → Sistema → Almacenamiento (desde ahí, «Archivos temporales»).</summary>
     public const string StorageSettings = "ms-settings:storagesense";
 
-    private static Remedy OpenFolder(string path, string label = "Abrir la carpeta") => new(RemedyKind.OpenFolder, label, path);
+    private static Remedy OpenFolder(string path, string label = "Abrir la carpeta") => Remedy.Folder(path, label);
 
     public static IEnumerable<Finding> Evaluate(IReadOnlyList<JunkItem> items)
     {

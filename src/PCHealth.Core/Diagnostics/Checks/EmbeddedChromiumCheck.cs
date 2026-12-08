@@ -45,7 +45,8 @@ public sealed class EmbeddedChromiumCheck : IHealthCheck
                   string.Join(", ", withWeb.Select(a => $"{a.Name} ({a.Alternative!.Url})")) + "."
                 : null,
             string.Join(", ", hidden.Select(a => a.Name)),
-            new Impact(DiskBytes: disk, RamBytes: ram > 0 ? ram : null)));
+            new Impact(DiskBytes: disk, RamBytes: ram > 0 ? ram : null),
+            [Remedy.Tab("Ver las aplicaciones", "navegadores")]));
 
         // ---- motores de hace más de un año
         var outdated = hidden.Where(a => a.AgeDays(today) >= ChromiumAge.VeryOldDays).ToList();
@@ -62,7 +63,8 @@ public sealed class EmbeddedChromiumCheck : IHealthCheck
                 "arrastran vulnerabilidades ya públicas y las tienen activas mientras están abiertas.",
                 "Actualízalas desde su propia opción de actualización o descarga la última versión de su web; " +
                 "si alguna ya no la usas, desinstálala.",
-                Describe(inUse, today)));
+                Describe(inUse, today),
+                Remedies: [Remedy.Tab("Ver las aplicaciones", "navegadores")]));
 
         if (dormant.Count > 0)
             findings.Add(new Finding(
@@ -74,7 +76,8 @@ public sealed class EmbeddedChromiumCheck : IHealthCheck
                 "Muchas son juegos o lanzadores que se actualizan solos al abrirlos.",
                 "Ábrelas para que se actualicen o desinstala las que ya no uses.",
                 Describe(dormant, today),
-                new Impact(DiskBytes: Sum(dormant, a => a.SizeBytes))));
+                new Impact(DiskBytes: Sum(dormant, a => a.SizeBytes)),
+                [Remedy.Tab("Ver las aplicaciones", "navegadores")]));
 
         // ---- arranque automático
         var autostart = hidden.Where(a => a.Autostart is { Enabled: true }).ToList();
@@ -91,7 +94,8 @@ public sealed class EmbeddedChromiumCheck : IHealthCheck
                 "Desactiva las que no necesites en Administrador de tareas → Aplicaciones de arranque, o en los ajustes de cada una. " +
                 "Las de ratón, teclado o auriculares a veces hacen falta para aplicar tu configuración.",
                 string.Join(", ", autostart.Select(a => a.IsRunning ? $"{a.Name} ({ByteSize.Format(a.PrivateBytes)})" : a.Name)),
-                new Impact(RamBytes: autoRam > 0 ? autoRam : null)));
+                new Impact(RamBytes: autoRam > 0 ? autoRam : null),
+                [Remedy.ChooseStartup, Remedy.Tab("Ver las aplicaciones", "navegadores")]));
         }
 
         return findings;

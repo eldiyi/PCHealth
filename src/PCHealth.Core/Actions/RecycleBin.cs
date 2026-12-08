@@ -48,7 +48,7 @@ public static class RecycleBin
         var freed = Math.Max(0, (before?.Bytes ?? 0) - (after?.Bytes ?? 0));
         var ok = rc == 0 || after is { Files: 0 };
         var error = ok ? null : $"error {rc:X}";
-        log.Write([new ActionLogEntry(DateTime.Now, "Vaciar Papelera", "Papelera de reciclaje", ok, error ?? Formatting.ByteSize.Format((ulong)freed))]);
+        log.Write([new ActionLogEntry(DateTime.Now, "Vaciar Papelera", "Papelera de reciclaje", ok, error ?? Formatting.ByteSize.Format((ulong)freed), freed)]);
         return ok ? new ActionResult(1, 0, freed, []) : new ActionResult(0, 1, freed, [$"Papelera: {error}"]);
     }
 

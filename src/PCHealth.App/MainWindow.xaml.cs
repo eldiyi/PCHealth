@@ -63,15 +63,7 @@ public partial class MainWindow : Window
     /// <summary>Carga inicial: diagnóstico y salud de los discos y, opcionalmente, un análisis de espacio.</summary>
     public async Task StartupAsync(string? tab, string? scanPath)
     {
-        _vm.SelectedTab = tab?.ToLowerInvariant() switch
-        {
-            "diagnostico" => MainViewModel.DiagnosticsTab,
-            "salud" => MainViewModel.HealthTab,
-            "sensores" => MainViewModel.SensorsTab,
-            "navegadores" => MainViewModel.ChromiumTab,
-            "espacio" => MainViewModel.SpaceTab,
-            _ => MainViewModel.OverviewTab,
-        };
+        _vm.SelectedTab = MainViewModel.TabIndex(tab);
 
         var refresh = _vm.RefreshAsync();
         if (scanPath is not null)

@@ -39,6 +39,22 @@ public static class StartupManager
         return new ActionResult(error is null ? 1 : 0, error is null ? 0 : 1, 0, error is null ? [] : [error]);
     }
 
+    /// <summary>Dejar de abrir varios programas al iniciar sesión, con una sola confirmación.</summary>
+    public static ActionPlan PlanDisable(IReadOnlyList<AutostartEntry> entries) => entries.Count == 1
+        ? Plan(entries[0], false)
+        : new ActionPlan($"No abrir {entries.Count} programas al iniciar sesión",
+            "Siguen instalados y puedes abrirlos cuando quieras; solo dejan de abrirse solos al iniciar sesión.",
+            "Se puede deshacer en Administrador de tareas → Aplicaciones de arranque.",
+            "Desactivar",
+            entries.Select(e => new PlannedItem(e.Name, 0, e.Source)).ToList());
+
+    public static ActionResult Disable(IReadOnlyList<AutostartEntry> entries, ActionLog log)
+    {
+        var results = entries.Select(e => Execute(e, false, log)).ToList();
+        return new ActionResult(results.Sum(r => r.Done), results.Sum(r => r.Failed), 0,
+            results.Zip(entries).SelectMany(x => x.First.Errors.Select(err => $"{x.Second.Name}: {err}")).ToList());
+    }
+
     /// <summary>12 bytes: 02 activado / 03 desactivado, tres ceros y la fecha del cambio (FILETIME).</summary>
     internal static byte[] Value(bool enable, DateTime when)
     {

@@ -80,10 +80,13 @@ public sealed partial class ActionsService : ObservableObject
         return await RunAsync(built, () => execute(built));
     }
 
-    /// <summary>Se ha borrado algo desde un hallazgo: conviene volver a analizar.</summary>
+    /// <summary>Se ha cambiado algo desde un hallazgo: conviene volver a analizar.</summary>
     public event EventHandler? CleanupDone;
 
-    /// <summary>Atajo de un hallazgo: abrir la carpeta o la Papelera, o vaciarlas (con vista previa).</summary>
+    /// <summary>Un atajo pide ir a una pestaña de PCHealth (resumen, diagnostico, salud, sensores, navegadores, espacio).</summary>
+    public event EventHandler<string>? NavigateRequested;
+
+    /// <summary>Atajo de un hallazgo: abrir algo en Windows, ir a una pestaña o cambiar algo (con vista previa).</summary>
     [RelayCommand]
     private async Task RunRemedyAsync(Remedy? remedy)
     {
@@ -101,8 +104,11 @@ public sealed partial class ActionsService : ObservableObject
                 case RemedyKind.OpenRecycleBin:
                     Process.Start("explorer.exe", "shell:RecycleBinFolder");
                     return;
-                case RemedyKind.OpenSettings when remedy.Target is { } uri:
-                    Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                case RemedyKind.OpenSettings when remedy.Target is { } target:
+                    Process.Start(new ProcessStartInfo(target, remedy.Arguments ?? "") { UseShellExecute = true });
+                    return;
+                case RemedyKind.ShowTab when remedy.Target is { } tab:
+                    NavigateRequested?.Invoke(this, tab);
                     return;
             }
         }
@@ -112,22 +118,69 @@ public sealed partial class ActionsService : ObservableObject
             return;
         }
 
-        if (!remedy.IsDestructive) return;
-        if (!Enabled)
+        if (!remedy.IsDestructive || !EnsureEnabled()) return;
+        if (remedy.Kind == RemedyKind.ManageStartup)
         {
-            Enabled = true; // pide confirmación para activar el modo de acciones
-            if (!Enabled) return;
+            await ChooseStartupAsync(remedy);
+            return;
         }
-        var (result, verb) = remedy.Kind switch
+        var result = await RunAsync(() => RemedyActions.Prepare(remedy, Log) ?? throw new InvalidOperationException("Este atajo no hace nada."));
+        Report(result, remedy.Label.TrimEnd('…'), remedy.Kind switch
         {
-            RemedyKind.EmptyRecycleBin => (await RunAsync(RecycleBin.PlanEmpty, _ => RecycleBin.Empty(Log)), "Papelera vaciada"),
-            _ => (await RunAsync(() => CacheCleaner.PlanEmpty(remedy.Target ?? remedy.Label, remedy.Paths ?? []),
-                plan => CacheCleaner.Execute(plan, Log)), "Vaciado"),
-        };
+            RemedyKind.EmptyRecycleBin => "Papelera vaciada",
+            RemedyKind.EmptyFolders => "Vaciado",
+            _ => "Hecho",
+        });
+    }
+
+    /// <summary>«Arreglar todo lo seguro»: todos los atajos sin riesgo en una sola vista previa.</summary>
+    public async Task RunSafeFixesAsync(IReadOnlyList<Remedy> remedies)
+    {
+        if (remedies.Count == 0 || !EnsureEnabled()) return;
+        var result = await RunAsync(() => PreparedAction.Combine("Arreglar todo lo seguro",
+            remedies.Select(r => RemedyActions.Prepare(r, Log)).OfType<PreparedAction>().ToList()));
+        Report(result, "Arreglar todo lo seguro", "Hecho");
+    }
+
+    private async Task ChooseStartupAsync(Remedy remedy)
+    {
+        var entries = await Task.Run(PCHealth.Core.Apps.AutostartReader.Read);
+        var picker = new StartupPickerWindow(entries) { Owner = Application.Current?.MainWindow };
+        if (picker.ShowDialog() != true || picker.Chosen is not { Count: > 0 } chosen) return;
+        Report(await RunAsync(StartupManager.PlanDisable(chosen), () => StartupManager.Disable(chosen, Log)),
+            "Programas al iniciar sesión", "Desactivados");
+    }
+
+    /// <summary>Para cambiar algo hace falta el modo de acciones: si está apagado, se ofrece activarlo.</summary>
+    private bool EnsureEnabled()
+    {
+        if (!Enabled) Enabled = true; // pide confirmación; si se rechaza vuelve a false
+        return Enabled;
+    }
+
+    private void Report(ActionResult? result, string title, string verb)
+    {
         if (result is null) return;
-        MessageBox.Show(Application.Current?.MainWindow!, result.Summary(verb), remedy.Label.TrimEnd('…'),
-            MessageBoxButton.OK, result.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        if (ConfirmOverride is null)
+            MessageBox.Show(Application.Current?.MainWindow!, result.Summary(verb), title,
+                MessageBoxButton.OK, result.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
         if (result.Done > 0 || result.FreedBytes > 0) CleanupDone?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Prepara la acción fuera del hilo de la interfaz, enseña la vista previa y la ejecuta si se confirma.</summary>
+    public async Task<ActionResult?> RunAsync(Func<PreparedAction> prepare)
+    {
+        if (!Enabled) return null;
+        PreparedAction prepared;
+        try
+        {
+            prepared = await Task.Run(prepare);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return new ActionResult(0, 1, 0, [ex.Message]);
+        }
+        return await RunAsync(prepared.Plan, prepared.Execute);
     }
 
     [RelayCommand]

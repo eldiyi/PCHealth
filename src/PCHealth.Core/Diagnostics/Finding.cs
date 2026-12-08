@@ -32,8 +32,16 @@ public enum RemedyKind
     OpenFolder,
     /// <summary>Abrir la Papelera de reciclaje.</summary>
     OpenRecycleBin,
-    /// <summary>Abrir una página de Configuración de Windows (Target es la URI ms-settings:).</summary>
+    /// <summary>Abrir una página de Configuración de Windows, una web o un programa (Target, con Arguments).</summary>
     OpenSettings,
+    /// <summary>Ir a una pestaña de PCHealth (Target: resumen, diagnostico, salud, sensores, navegadores o espacio).</summary>
+    ShowTab,
+    /// <summary>Elegir qué programas dejan de abrirse al iniciar sesión (modo de acciones).</summary>
+    ManageStartup,
+    /// <summary>Activar el plan de energía Equilibrado (modo de acciones; se puede deshacer).</summary>
+    SetBalancedPower,
+    /// <summary>Activar el Modo juego (modo de acciones; se puede deshacer).</summary>
+    EnableGameMode,
     /// <summary>Vaciar la Papelera (modo de acciones, con confirmación).</summary>
     EmptyRecycleBin,
     /// <summary>Vaciar el contenido de unas carpetas de cachés (modo de acciones, con vista previa).</summary>
@@ -44,8 +52,39 @@ public enum RemedyKind
 /// <param name="Label">Texto del botón.</param>
 /// <param name="Target">Carpeta, archivo o URI, según el tipo.</param>
 /// <param name="Paths">Carpetas a vaciar (EmptyFolders).</param>
-public sealed record Remedy(RemedyKind Kind, string Label, string? Target = null, IReadOnlyList<string>? Paths = null)
+/// <param name="Arguments">Argumentos del programa (OpenSettings con un ejecutable).</param>
+public sealed record Remedy(RemedyKind Kind, string Label, string? Target = null, IReadOnlyList<string>? Paths = null,
+    string? Arguments = null)
 {
-    /// <summary>Borra algo: necesita el modo de acciones y confirmación.</summary>
-    public bool IsDestructive => Kind is RemedyKind.EmptyRecycleBin or RemedyKind.EmptyFolders;
+    /// <summary>Cambia algo en el equipo: necesita el modo de acciones y confirmación.</summary>
+    public bool IsDestructive => Kind is RemedyKind.EmptyRecycleBin or RemedyKind.EmptyFolders or RemedyKind.ManageStartup
+        or RemedyKind.SetBalancedPower or RemedyKind.EnableGameMode;
+
+    /// <summary>
+    /// Se puede hacer sin elegir nada y sin perder nada tuyo: entra en «Arreglar todo lo seguro».
+    /// (La Papelera no: puede haber algo que quieras recuperar.)
+    /// </summary>
+    public bool IsSafeFix => Kind is RemedyKind.EmptyFolders or RemedyKind.SetBalancedPower or RemedyKind.EnableGameMode;
+
+    // ---- atajos comunes
+
+    public static Remedy Settings(string label, string uri) => new(RemedyKind.OpenSettings, label, uri);
+    public static Remedy Program(string label, string exe, string? args = null) => new(RemedyKind.OpenSettings, label, exe, Arguments: args);
+    public static Remedy Tab(string label, string tab) => new(RemedyKind.ShowTab, label, tab);
+    public static Remedy Folder(string path, string label = "Abrir la carpeta") => new(RemedyKind.OpenFolder, label, path);
+
+    public static readonly Remedy ReliabilityMonitor = Program("Abrir el Monitor de confiabilidad", "perfmon.exe", "/rel");
+    public static readonly Remedy StartupApps = Settings("Abrir Aplicaciones de arranque", "ms-settings:startupapps");
+    public static readonly Remedy ChooseStartup = new(RemedyKind.ManageStartup, "Elegir cuáles quitar…");
+
+    /// <summary>Página de descarga de controladores según el fabricante de la gráfica (null si no se reconoce).</summary>
+    public static Remedy? GpuDriverPage(string gpuName)
+    {
+        var n = gpuName.ToUpperInvariant();
+        var url = n.Contains("NVIDIA") || n.Contains("GEFORCE") || n.Contains("RTX") ? "https://www.nvidia.com/es-es/drivers/"
+            : n.Contains("AMD") || n.Contains("RADEON") ? "https://www.amd.com/es/support/download/drivers.html"
+            : n.Contains("INTEL") || n.Contains("ARC") ? "https://www.intel.es/content/www/es/es/support/detect.html"
+            : null;
+        return url is null ? null : Settings("Descargar el controlador", url);
+    }
 }

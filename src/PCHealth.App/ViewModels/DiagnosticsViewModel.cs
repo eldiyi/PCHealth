@@ -124,6 +124,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         DiagnosticCategory.Espacio => "Espacio libre",
         DiagnosticCategory.Arranque => "Arranque",
         DiagnosticCategory.Aplicaciones => "Aplicaciones",
+        DiagnosticCategory.Seguridad => "Seguridad y actualizaciones",
         _ => "Sistema",
     };
 
@@ -136,6 +137,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         DiagnosticCategory.Espacio => "",       // carpeta
         DiagnosticCategory.Arranque => "",      // encendido
         DiagnosticCategory.Aplicaciones => "",  // apps
+        DiagnosticCategory.Seguridad => "",     // escudo
         _ => "",                                // sistema
     };
 }

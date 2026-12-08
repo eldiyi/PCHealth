@@ -24,9 +24,24 @@ public sealed partial class MainViewModel : ObservableObject
     public SpaceViewModel Space { get; } = new();
     public ActionsService Actions => ActionsService.Instance;
 
-    public MainViewModel() => Actions.CleanupDone += async (_, _) =>
+    public MainViewModel()
     {
-        if (RefreshCommand.CanExecute(null)) await RefreshAsync();
+        Actions.CleanupDone += async (_, _) =>
+        {
+            if (RefreshCommand.CanExecute(null)) await RefreshAsync();
+        };
+        Actions.NavigateRequested += (_, tab) => SelectedTab = TabIndex(tab);
+    }
+
+    /// <summary>Nombre de pestaña (como en --pestana) → índice.</summary>
+    public static int TabIndex(string? tab) => tab?.ToLowerInvariant() switch
+    {
+        "diagnostico" => DiagnosticsTab,
+        "salud" => HealthTab,
+        "sensores" => SensorsTab,
+        "navegadores" => ChromiumTab,
+        "espacio" => SpaceTab,
+        _ => OverviewTab,
     };
 
     [ObservableProperty] private int _selectedTab;

@@ -3,18 +3,22 @@ using System.Globalization;
 namespace PCHealth.Core.Actions;
 
 /// <summary>Una línea del registro de acciones.</summary>
-public sealed record ActionLogEntry(DateTime Time, string Action, string Target, bool Ok, string Detail)
+/// <param name="FreedBytes">Espacio liberado de verdad (borrado, no enviado a la Papelera), si lo hubo.</param>
+public sealed record ActionLogEntry(DateTime Time, string Action, string Target, bool Ok, string Detail, long? FreedBytes = null)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     public string ToLine() =>
-        string.Join('\t', Time.ToString("yyyy-MM-dd HH:mm:ss", Inv), Action, Clean(Target), Ok ? "OK" : "ERROR", Clean(Detail));
+        string.Join('\t', Time.ToString("yyyy-MM-dd HH:mm:ss", Inv), Action, Clean(Target), Ok ? "OK" : "ERROR", Clean(Detail)) +
+        (FreedBytes is { } b ? "\t" + b.ToString(Inv) : "");
 
     public static ActionLogEntry? Parse(string line)
     {
         var p = line.Split('\t');
         if (p.Length < 5 || !DateTime.TryParseExact(p[0], "yyyy-MM-dd HH:mm:ss", Inv, DateTimeStyles.None, out var t)) return null;
-        return new ActionLogEntry(t, p[1], p[2], p[3] == "OK", p[4]);
+        // La sexta columna (bytes liberados) es nueva: las líneas antiguas no la tienen.
+        long? freed = p.Length > 5 && long.TryParse(p[5], NumberStyles.Integer, Inv, out var b) ? b : null;
+        return new ActionLogEntry(t, p[1], p[2], p[3] == "OK", p[4], freed);
     }
 
     private static string Clean(string s) => s.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
@@ -45,6 +49,18 @@ public sealed class ActionLog(string? path = null)
     }
 
     public void Write(ActionLogEntry entry) => Write([entry]);
+
+    /// <summary>Espacio liberado y acciones hechas desde una fecha.</summary>
+    public (long FreedBytes, int Actions) Summary(DateTime since)
+    {
+        lock (Gate)
+        {
+            if (!File.Exists(FilePath)) return (0, 0);
+            var entries = File.ReadLines(FilePath).Select(ActionLogEntry.Parse).OfType<ActionLogEntry>()
+                .Where(e => e.Time >= since).ToList();
+            return (entries.Sum(e => e.FreedBytes ?? 0), entries.Count(e => e.Ok));
+        }
+    }
 
     /// <summary>Las últimas entradas, de la más reciente a la más antigua.</summary>
     public IReadOnlyList<ActionLogEntry> ReadRecent(int max = 200)

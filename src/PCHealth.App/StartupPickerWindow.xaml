@@ -1,0 +1,42 @@
+<Window x:Class="PCHealth.App.StartupPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Programas al iniciar sesión" Width="640" SizeToContent="Height" MaxHeight="680" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <DockPanel Margin="24,20,24,20">
+        <TextBlock DockPanel.Dock="Top" Text="¿Cuáles dejan de abrirse al iniciar sesión?" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}"
+                   Text="Marca los que no necesitas nada más encender. Siguen instalados y puedes abrirlos cuando quieras. Los de ratón, teclado, auriculares o sonido a veces hacen falta para aplicar tu configuración: déjalos si no estás seguro."/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Right" x:Name="ConfirmButton" Style="{StaticResource PrimaryButton}" Padding="16,6"
+                    Content="Continuar…" IsEnabled="False" Click="Confirm_Click"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="16,6" Margin="0,0,8,0"
+                    Content="Cancelar" IsCancel="True"/>
+            <TextBlock DockPanel.Dock="Left" x:Name="CountText" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
+        </DockPanel>
+        <Border Style="{StaticResource Card}" Padding="0" Margin="0,14,0,0">
+            <ListBox x:Name="EntriesList" BorderThickness="0" MaxHeight="380" Background="Transparent"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="8,5"/>
+                        <Setter Property="Focusable" Value="False"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <CheckBox IsChecked="{Binding Selected}" Checked="Selection_Changed" Unchecked="Selection_Changed"
+                                  ToolTip="{Binding Entry.Command}" VerticalContentAlignment="Top">
+                            <StackPanel Margin="4,0,0,0">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </CheckBox>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+    </DockPanel>
+</Window>

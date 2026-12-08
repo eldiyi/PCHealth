@@ -47,6 +47,9 @@ public sealed class PcieLinkCheck : SyncHealthCheck
 /// <summary>Veredicto SMART (o de Windows si no hay SMART) de cada disco físico.</summary>
 public sealed class DiskHealthCheck : SyncHealthCheck
 {
+    private static readonly IReadOnlyList<Remedy> DiskRemedies =
+        [Remedy.Settings("Abrir Copia de seguridad de Windows", "ms-settings:backup"), Remedy.Tab("Ver la salud del disco", "salud")];
+
     public override string Id => "disk.health";
     public override string Name => "Salud de los discos (SMART)";
     public override DiagnosticCategory Category => DiagnosticCategory.Discos;
@@ -67,13 +70,13 @@ public sealed class DiskHealthCheck : SyncHealthCheck
                         yield return new Finding("disk.health.bad", Severity.Critical,
                             "Un disco está fallando según sus datos SMART",
                             $"El propio disco informa de un fallo: {reasons}. Puede dejar de funcionar en cualquier momento.",
-                            "Haz una copia de seguridad de ese disco cuanto antes y planifica sustituirlo.", subject);
+                            "Haz una copia de seguridad de ese disco cuanto antes y planifica sustituirlo.", subject, Remedies: DiskRemedies);
                         break;
                     case HealthLevel.Caution:
                         yield return new Finding("disk.health.caution", Severity.Warning,
                             "Un disco muestra señales de desgaste o daño",
                             $"{reasons}. Todavía funciona, pero conviene vigilarlo: estos valores no deberían crecer.",
-                            "Asegúrate de tener copia de seguridad de lo importante y revisa si los valores aumentan.", subject);
+                            "Asegúrate de tener copia de seguridad de lo importante y revisa si los valores aumentan.", subject, Remedies: DiskRemedies);
                         break;
                 }
                 continue;
@@ -85,13 +88,13 @@ public sealed class DiskHealthCheck : SyncHealthCheck
                     yield return new Finding("disk.health.windows", Severity.Critical,
                         "Windows marca un disco en mal estado",
                         "Windows ha detectado un fallo en el disco (no se han podido leer sus datos SMART para dar más detalle).",
-                        "Haz una copia de seguridad de ese disco cuanto antes.", subject);
+                        "Haz una copia de seguridad de ese disco cuanto antes.", subject, Remedies: DiskRemedies);
                     break;
                 case WindowsHealthStatus.Warning:
                     yield return new Finding("disk.health.windows", Severity.Warning,
                         "Windows da una advertencia sobre un disco",
                         "Windows informa de un posible problema en el disco (sin datos SMART para dar más detalle).",
-                        "Asegúrate de tener copia de seguridad de lo importante.", subject);
+                        "Asegúrate de tener copia de seguridad de lo importante.", subject, Remedies: DiskRemedies);
                     break;
                 default:
                     if (!ctx.HasElevatedData && d.BusType is DiskBusType.SATA or DiskBusType.SAS or DiskBusType.SCSI)
@@ -109,6 +112,9 @@ public sealed class DiskHealthCheck : SyncHealthCheck
 public sealed class FreeSpaceCheck : SyncHealthCheck
 {
     private const ulong GB = 1UL << 30;
+
+    private static readonly IReadOnlyList<Remedy> SpaceRemedies =
+        [Remedy.Tab("Ver qué ocupa más", "espacio"), Remedy.Settings("Abrir Almacenamiento", JunkCheck.StorageSettings)];
 
     public override string Id => "space.free";
     public override string Name => "Espacio libre en las unidades";
@@ -135,18 +141,18 @@ public sealed class FreeSpaceCheck : SyncHealthCheck
             if (free < 10 * GB)
                 return new Finding("space.system-critical", Severity.Critical, $"La unidad de Windows ({v.DriveLetter}) está casi llena",
                     detail + " Con tan poco espacio Windows no puede instalar actualizaciones, el archivo de paginación " +
-                    "no puede crecer y los programas pueden fallar al guardar.", fix, name);
+                    "no puede crecer y los programas pueden fallar al guardar.", fix, name, Remedies: SpaceRemedies);
             if (free < Math.Min(25 * GB, Math.Max(15 * GB, v.TotalBytes / 10)))
                 return new Finding("space.system-low", Severity.Warning, $"Queda poco espacio en la unidad de Windows ({v.DriveLetter})",
-                    detail + " Windows necesita margen para actualizaciones, archivos temporales y memoria virtual.", fix, name);
+                    detail + " Windows necesita margen para actualizaciones, archivos temporales y memoria virtual.", fix, name, Remedies: SpaceRemedies);
             return null;
         }
 
         if (free < Math.Min(20 * GB, v.TotalBytes / 20))
             return new Finding("space.low", Severity.Warning, $"La unidad {v.DriveLetter} está casi llena", detail +
-                " Un disco muy lleno se fragmenta más (HDD) o pierde velocidad de escritura (SSD).", fix, name);
+                " Un disco muy lleno se fragmenta más (HDD) o pierde velocidad de escritura (SSD).", fix, name, Remedies: SpaceRemedies);
         if (free < Math.Min(50 * GB, v.TotalBytes / 10))
-            return new Finding("space.low", Severity.Suggestion, $"La unidad {v.DriveLetter} tiene poco espacio libre", detail, fix, name);
+            return new Finding("space.low", Severity.Suggestion, $"La unidad {v.DriveLetter} tiene poco espacio libre", detail, fix, name, Remedies: SpaceRemedies);
         return null;
     }
 }

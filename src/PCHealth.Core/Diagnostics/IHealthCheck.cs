@@ -1,7 +1,7 @@
 namespace PCHealth.Core.Diagnostics;
 
 /// <summary>Agrupación de las comprobaciones en la interfaz.</summary>
-public enum DiagnosticCategory { Discos, Almacenamiento, Memoria, Espacio, Arranque, Aplicaciones, Sistema }
+public enum DiagnosticCategory { Discos, Almacenamiento, Memoria, Espacio, Arranque, Aplicaciones, Sistema, Seguridad }
 
 /// <summary>Una comprobación del diagnóstico. Debe ser de solo lectura y respetar la cancelación.</summary>
 public interface IHealthCheck

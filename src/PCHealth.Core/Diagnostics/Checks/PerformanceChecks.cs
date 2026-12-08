@@ -58,8 +58,15 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
             var fix = top.Advice;
             if (top.IsGraphics && gpus.FirstOrDefault(g => !g.Name.Contains("Basic", StringComparison.OrdinalIgnoreCase)) is { } gpu)
                 fix += $" Ahora tienes el controlador {gpu.DriverVersion}" + (gpu.DriverDate is { } dd ? $" del {Date(dd)}." : ".");
+            var remedies = new List<Remedy>();
+            if (top.IsGraphics && gpus.Select(g => Remedy.GpuDriverPage(g.Name)).OfType<Remedy>().FirstOrDefault() is { } driver)
+                remedies.Add(driver);
             if (blue.FirstOrDefault(b => b.DumpPath is not null)?.DumpPath is { } dump)
+            {
                 fix += $" El último minivolcado está en {dump} (se puede analizar con WinDbg).";
+                remedies.Add(Remedy.Folder(dump, "Ver el minivolcado"));
+            }
+            remedies.Add(Remedy.ReliabilityMonitor);
 
             yield return new Finding(
                 "system.crashes.bluescreen", blue.Count >= 3 ? Severity.Critical : Severity.Warning,
@@ -69,7 +76,8 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 $"{top.Cause} " + (blue.Count > 1 ? $"Códigos: {codes}. " : "") +
                 "Un pantallazo azul cierra todo sin guardar y, si se repite, la causa suele ir a más.",
                 fix,
-                string.Join(" · ", blue.Take(5).Select(b => $"{Date(b.Time)}: {b.Stop.Hex} {b.Stop.Name}")));
+                string.Join(" · ", blue.Take(5).Select(b => $"{Date(b.Time)}: {b.Stop.Hex} {b.Stop.Name}")),
+                Remedies: remedies);
         }
 
         var shutdowns = history.Shutdowns;
@@ -84,7 +92,8 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 " Si no fuiste tú, puede ser la fuente de alimentación, la temperatura o un overclock inestable.",
                 "Si se apaga o se cuelga solo: quita cualquier overclock (también XMP/EXPO para probar), vigila las temperaturas " +
                 "y revisa la fuente de alimentación y sus cables.",
-                string.Join(" · ", shutdowns.Take(5).Select(s => Date(s.Time))));
+                string.Join(" · ", shutdowns.Take(5).Select(s => Date(s.Time))),
+                Remedies: [Remedy.ReliabilityMonitor]);
         }
     }
 }
@@ -121,7 +130,7 @@ public sealed class WheaCheck(Func<CancellationToken, IReadOnlyList<WheaSummary>
                     $"Error de hardware no corregido: {s.Component}",
                     why + $"Ha habido {s.Fatal} error(es) que el hardware no pudo corregir, el último el {Date(s.Last)}. " +
                     "Suelen acabar en pantallazo azul o reinicio.",
-                    fix, $"{s.Component}: {s.Fatal} graves, {s.Corrected} corregidos");
+                    fix, $"{s.Component}: {s.Fatal} graves, {s.Corrected} corregidos", Remedies: [Remedy.ReliabilityMonitor]);
             else if (s.Corrected > 0)
                 yield return new Finding("system.whea.corrected", s.Corrected >= 10 ? Severity.Warning : Severity.Suggestion,
                     $"{s.Component}: {s.Corrected} errores de hardware corregidos",
@@ -170,7 +179,8 @@ public sealed class BootPerformanceCheck(Func<CancellationToken, BootPerformance
                     "Quita de las aplicaciones de arranque lo que no necesites y comprueba que Windows está instalado en un SSD. " +
                     "Si hay elementos que lo retrasan, aparecen en el siguiente aviso.",
                     $"Medido por Windows el {Date(last.Time)}",
-                    new Impact(BootTime: TimeSpan.FromMilliseconds(last.MainPathMs)));
+                    new Impact(BootTime: TimeSpan.FromMilliseconds(last.MainPathMs)),
+                    [Remedy.ChooseStartup, Remedy.StartupApps]);
         }
 
         var slow = boot.Culprits.Where(c => c.DegradationMs >= 2000).Take(6).ToList();
@@ -182,7 +192,8 @@ public sealed class BootPerformanceCheck(Func<CancellationToken, BootPerformance
                 "Las aplicaciones se desactivan en Administrador de tareas → Aplicaciones de arranque. Si es un controlador o un " +
                 "servicio, actualiza o desinstala el programa al que pertenece.",
                 string.Join(" · ", slow.Select(c => $"{c.Name} ({c.Kind.ToLowerInvariant()}, +{c.DegradationMs / 1000.0:F1} s en {c.Count} arranques)")),
-                new Impact(BootTime: TimeSpan.FromMilliseconds(slow.Sum(c => c.DegradationMs) / Math.Max(1, slow.Max(c => c.Count)))));
+                new Impact(BootTime: TimeSpan.FromMilliseconds(slow.Sum(c => c.DegradationMs) / Math.Max(1, slow.Max(c => c.Count)))),
+                [Remedy.ChooseStartup, Remedy.StartupApps]);
     }
 }
 
@@ -215,7 +226,10 @@ public sealed class StartupCheck(Func<CancellationToken, StartupData>? source = 
                 "En un equipo limpio suelen ser unos pocos.",
                 "Desactiva los que no necesites en Administrador de tareas → Aplicaciones de arranque. Los que vienen de tareas " +
                 "programadas se gestionan en el Programador de tareas.",
-                string.Join(", ", programs));
+                string.Join(", ", programs),
+                Remedies: data.Tasks.Any(t => t.AtLogon || t.AtBoot)
+                    ? [Remedy.ChooseStartup, Remedy.StartupApps, TaskScheduler]
+                    : [Remedy.ChooseStartup, Remedy.StartupApps]);
 
         var frequent = data.Tasks.Where(t => t.RepeatEvery is { } r && r <= TimeSpan.FromHours(1)).ToList();
         if (frequent.Count > 0)
@@ -223,8 +237,11 @@ public sealed class StartupCheck(Func<CancellationToken, StartupData>? source = 
                 frequent.Count == 1 ? "1 tarea de otro programa se ejecuta cada hora o menos" : $"{frequent.Count} tareas de otros programas se ejecutan cada hora o menos",
                 "Suelen ser comprobadores de actualizaciones. Cada ejecución despierta el disco y la red; en portátiles también gasta batería.",
                 "Si no necesitas que ese programa se actualice solo, desactiva la tarea en el Programador de tareas o la opción de actualización automática del programa.",
-                string.Join(", ", frequent.Select(t => $"{t.DisplayName} (cada {Every(t.RepeatEvery!.Value)})")));
+                string.Join(", ", frequent.Select(t => $"{t.DisplayName} (cada {Every(t.RepeatEvery!.Value)})")),
+                Remedies: [TaskScheduler]);
     }
+
+    private static readonly Remedy TaskScheduler = Remedy.Program("Abrir el Programador de tareas", "taskschd.msc");
 
     /// <summary>"electron.app.The iTero Coach" → "The iTero Coach"; "com.overwolf.curseforge" → "curseforge".</summary>
     public static string FriendlyName(string name)
@@ -262,8 +279,11 @@ public sealed class ReliabilityCheck(Func<CancellationToken, IReadOnlyList<AppCr
             "Según el historial de fiabilidad de Windows de los últimos 30 días. Los fallos repetidos suelen deberse a una versión " +
             "defectuosa, un complemento o un controlador.",
             "Actualiza o reinstala esas aplicaciones. El detalle de cada fallo está en el Monitor de confiabilidad (escribe «perfmon /rel» en Ejecutar).",
-            string.Join(" · ", bad.Select(a => $"{a.App}: {Count(a.Crashes, "cierre", "cierres")}{(a.Hangs > 0 ? ", " + Count(a.Hangs, "bloqueo", "bloqueos") : "")}")));
+            string.Join(" · ", bad.Select(a => $"{a.App}: {Count(a.Crashes, "cierre", "cierres")}{(a.Hangs > 0 ? ", " + Count(a.Hangs, "bloqueo", "bloqueos") : "")}")),
+            Remedies: [Remedy.ReliabilityMonitor, InstalledApps]);
     }
+
+    internal static readonly Remedy InstalledApps = Remedy.Settings("Abrir Aplicaciones instaladas", "ms-settings:appsfeatures");
 
     /// <summary>Procesos de Windows que alojan código de otros: su nombre no dice qué falló.</summary>
     private static readonly HashSet<string> SystemHosts = new(StringComparer.OrdinalIgnoreCase)
@@ -297,7 +317,8 @@ public sealed class RuntimesCheck(Func<CancellationToken, IReadOnlyList<RuntimeI
                 "Sus creadores dejaron de corregir fallos en estas versiones. Si algún programa los usa, ejecuta código con vulnerabilidades conocidas.",
                 "Si ningún programa los necesita, desinstálalos desde Configuración → Aplicaciones. Si los usas para programar, pasa a una versión con soporte.",
                 string.Join(", ", unsupported.Select(r => $"{r.Name} (sin soporte desde {r.EndOfSupport!.Value.ToString("MMM yyyy", Es)})")),
-                size > 0 ? new Impact(DiskBytes: size) : null);
+                size > 0 ? new Impact(DiskBytes: size) : null,
+                [ReliabilityCheck.InstalledApps]);
         }
 
         // Varias versiones a la vez es normal en .NET y Visual C++ (cada programa pide la suya); en los demás suele sobrar alguna.
@@ -311,7 +332,8 @@ public sealed class RuntimesCheck(Func<CancellationToken, IReadOnlyList<RuntimeI
                 "Cada versión ocupa espacio y puede confundir qué programa usa cuál. A veces hace falta tener varias, pero a menudo alguna sobra.",
                 "Si no sabes si alguna se usa, déjalas: quitar una que sí se usa rompe el programa que la necesita.",
                 string.Join(" · ", duplicated.Select(g => $"{g.Key}: {string.Join(", ", g.Select(r => r.Version))}")),
-                new Impact(DiskBytes: (ulong)duplicated.SelectMany(g => g).Sum(r => (decimal)(r.SizeBytes ?? 0))));
+                new Impact(DiskBytes: (ulong)duplicated.SelectMany(g => g).Sum(r => (decimal)(r.SizeBytes ?? 0))),
+                [ReliabilityCheck.InstalledApps]);
     }
 }
 
@@ -337,7 +359,7 @@ public sealed class BatteryCheck(Func<CancellationToken, IReadOnlyList<BatteryHe
                 (b.CycleCount is { } c ? $", tras {c} ciclos de carga." : ".") +
                 " Todas las baterías se desgastan; a partir del 40 % la autonomía se nota mucho.",
                 "Si el portátil lo permite, limita la carga al 80 % en la aplicación del fabricante para que dure más. Con un desgaste alto, la solución es cambiarla.",
-                b.Name);
+                b.Name, Remedies: [Remedy.Settings("Abrir Batería", "ms-settings:batterysaver")]);
     }
 }
 
@@ -362,7 +384,8 @@ public sealed class WindowsSettingsCheck(Func<CancellationToken, SettingsData>? 
                 "El plan de energía es «Ahorro de energía» en un equipo de sobremesa",
                 "Este plan limita la frecuencia del procesador para gastar menos. En un sobremesa casi no ahorra y hace que todo vaya más lento.",
                 "Elige «Equilibrado» en Configuración → Sistema → Inicio/apagado y batería → Modo de energía (o en Panel de control → Opciones de energía).",
-                s.PowerPlanName);
+                s.PowerPlanName,
+                Remedies: [new Remedy(RemedyKind.SetBalancedPower, "Cambiar a Equilibrado…"), Remedy.Settings("Abrir Modo de energía", "ms-settings:powersleep")]);
 
         if (s.HvciRunning == true)
             yield return new Finding("system.settings.hvci", Severity.Info,
@@ -370,19 +393,22 @@ public sealed class WindowsSettingsCheck(Func<CancellationToken, SettingsData>? 
                 "Protege el núcleo de Windows frente a controladores maliciosos o vulnerables usando virtualización. A cambio, en algunos " +
                 "juegos cuesta unos pocos FPS (normalmente menos de un 5 %).",
                 "Recomendamos dejarla activada. Solo si juegas y aceptas el riesgo, se desactiva en Seguridad de Windows → Seguridad del " +
-                "dispositivo → Aislamiento del núcleo.");
+                "dispositivo → Aislamiento del núcleo.",
+                Remedies: [Remedy.Settings("Abrir Aislamiento del núcleo", "windowsdefender://coreisolation")]);
 
         if (s.GameModeEnabled == false)
             yield return new Finding("system.settings.game-mode", Severity.Info,
                 "El Modo juego está desactivado",
                 "Con el Modo juego, Windows da prioridad al juego y evita instalar actualizaciones o mostrar notificaciones mientras juegas.",
-                "Se activa en Configuración → Juegos → Modo juego.");
+                "Se activa en Configuración → Juegos → Modo juego.",
+                Remedies: [new Remedy(RemedyKind.EnableGameMode, "Activar el Modo juego…"), Remedy.Settings("Abrir Modo juego", "ms-settings:gaming-gamemode")]);
 
         if (s.HagsEnabled == false)
             yield return new Finding("system.settings.hags", Severity.Info,
                 "La programación de GPU acelerada por hardware está desactivada",
                 "Deja que la gráfica gestione su propia memoria de vídeo. Algunas funciones, como la generación de fotogramas de NVIDIA (DLSS 3), la necesitan.",
-                "Se activa en Configuración → Sistema → Pantalla → Gráficos → Configuración de gráficos predeterminada (hace falta reiniciar).");
+                "Se activa en Configuración → Sistema → Pantalla → Gráficos → Configuración de gráficos predeterminada (hace falta reiniciar).",
+                Remedies: [Remedy.Settings("Abrir Gráficos", "ms-settings:display-advancedgraphics")]);
     }
 }
 
@@ -395,6 +421,9 @@ public sealed class GpuDriverCheck : SyncHealthCheck
     protected override IEnumerable<Finding> Evaluate(DiagnosticContext ctx)
         => Evaluate(ctx.Inventory.Gpus, DateOnly.FromDateTime(DateTime.Today));
 
+    private static IReadOnlyList<Remedy> DriverRemedies(string gpu) =>
+        Remedy.GpuDriverPage(gpu) is { } page ? [page] : [Remedy.Settings("Abrir Windows Update", "ms-settings:windowsupdate")];
+
     public static IEnumerable<Finding> Evaluate(IReadOnlyList<GpuInfo> gpus, DateOnly today)
     {
         foreach (var g in gpus)
@@ -406,7 +435,7 @@ public sealed class GpuDriverCheck : SyncHealthCheck
                     "La tarjeta gráfica funciona sin su controlador",
                     "Windows está usando el adaptador de pantalla básico: sin aceleración 3D, sin vídeo acelerado y con resoluciones limitadas.",
                     "Descarga e instala el controlador desde la web de NVIDIA, AMD o Intel (o la del fabricante del portátil).",
-                    g.Name);
+                    g.Name, Remedies: DriverRemedies(g.Name));
                 continue;
             }
             if (g.DriverDate is not { } date) continue;
@@ -417,7 +446,7 @@ public sealed class GpuDriverCheck : SyncHealthCheck
                     $"Versión {g.DriverVersion} del {date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("es-ES"))}. Los controladores nuevos corrigen " +
                     "fallos y cuelgues y mejoran el rendimiento en juegos recientes.",
                     "Descarga el último desde la web de NVIDIA, AMD o Intel. En portátiles, a veces conviene usar el del fabricante del equipo.",
-                    g.Name);
+                    g.Name, Remedies: DriverRemedies(g.Name));
         }
     }
 }

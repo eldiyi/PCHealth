@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using PCHealth.App.Theme;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.History;
 using PCHealth.Core.Reporting;
@@ -36,6 +37,14 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty] private string _serviceStatus = "";
     [ObservableProperty] private bool _hasTrends;
     [ObservableProperty] private string _historyStatus = "El historial se guarda al terminar el análisis.";
+    [ObservableProperty] private string? _progressText;
+    [ObservableProperty] private bool _hasProgress;
+
+    // ---- «Arreglar todo lo seguro»
+    private IReadOnlyList<Remedy> _safeFixes = [];
+    [ObservableProperty] private bool _hasSafeFixes;
+    [ObservableProperty] private string _safeFixGain = "";
+    [ObservableProperty] private string _safeFixDetail = "";
 
     /// <summary>Tendencias de los últimos 30 días y gráfica de la puntuación.</summary>
     public void LoadHistory(HistoryResult history)
@@ -46,6 +55,9 @@ public sealed partial class OverviewViewModel : ObservableObject
         foreach (var a in history.Alerts)
             Trends.Add(new TrendRow(a.Title, a.Detail, Palette.Brush(Palette.ForLevel(a.Level))));
         HasTrends = Trends.Count > 0;
+        var (freed, done) = ActionsService.Instance.Log.Summary(DateTime.Now.AddDays(-30));
+        ProgressText = PCHealth.Core.History.Progress.Describe(history.History, freed, done);
+        HasProgress = ProgressText is not null;
         HistoryStatus = history.Error ?? (history.Days switch
         {
             <= 1 => "Primer día de historial. PCHealth guarda una medición al día cada vez que lo abres; " +
@@ -76,6 +88,27 @@ public sealed partial class OverviewViewModel : ObservableObject
             Cards.Add(new StatusCardRow(IconOf(key), title, "…", "Analizando…", "", Palette.Brush(Palette.Unknown)));
     }
 
+    /// <summary>Lo que se puede arreglar sin elegir nada ni perder nada, y lo que se ganaría.</summary>
+    private void LoadSafeFixes(DiagnosticReport report)
+    {
+        var fixes = RemedyActions.SafeFixes(report.Findings);
+        _safeFixes = fixes.Select(f => f.Remedy).ToList();
+        HasSafeFixes = fixes.Count > 0;
+        var points = RemedyActions.ScoreWithout(report.Outcomes, fixes.Select(f => f.Finding)) - report.Score.Value;
+        var disk = fixes.Sum(f => (decimal)(f.Finding.Impact?.DiskBytes ?? 0));
+        SafeFixGain = string.Join(" · ", new[]
+        {
+            points > 0 ? $"+{points} puntos" : null,
+            disk > 0 ? $"{PCHealth.Core.Formatting.ByteSize.Format((ulong)disk)} libres" : null,
+        }.OfType<string>());
+        SafeFixDetail = string.Join("\n", fixes.Select(f => "• " + f.Remedy.Label.TrimEnd('…'))) +
+                        "\nVerás la lista completa antes de confirmar.";
+        RunSafeFixesCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSafeFixes))]
+    private Task RunSafeFixesAsync() => ActionsService.Instance.RunSafeFixesAsync(_safeFixes);
+
     public void Load(DiagnosticContext ctx, DiagnosticReport report)
     {
         _ctx = ctx;
@@ -93,6 +126,7 @@ public sealed partial class OverviewViewModel : ObservableObject
             Actions.Add(new ActionRow(n++, f.Title, f.HowToFix ?? "", GainText(f.Impact), Palette.Brush(Palette.ForSeverity(f.Severity)),
                 f.Remedies ?? []));
         HasActions = Actions.Count > 0;
+        LoadSafeFixes(report);
         HasData = true;
         ExportStatus = "";
         ExportHtmlCommand.NotifyCanExecuteChanged();
