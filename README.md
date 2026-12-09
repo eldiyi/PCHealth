@@ -1,109 +1,167 @@
 # PCHealth
 
-Herramienta para Windows que reúne en un solo programa la salud del hardware
-(al estilo CrystalDiskInfo) y el análisis de espacio en disco (al estilo WinDirStat).
+Programa para Windows que revisa la salud del equipo y explica en lenguaje sencillo qué conviene hacer:
+discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copias de seguridad, con una nota de 0 a 100.
 
-**Stack:** C# / .NET 10 (`net10.0-windows`). Solo lectura por defecto: nada se borra ni se cambia salvo que actives el modo de acciones, y siempre con vista previa y confirmación.
+- **Solo lectura por defecto.** Nada se borra ni se cambia salvo que actives el *modo de acciones*, y siempre con
+  vista previa, confirmación y registro.
+- **Funciona sin administrador.** Lo que necesita permisos lo indica en lugar de fallar (o se lo pide al servicio).
+- **Interfaz en español**, tema claro y oscuro.
+
+**Stack:** C# / .NET 10 (`net10.0-windows`), WPF con MVVM (CommunityToolkit.Mvvm), xUnit, WiX para el instalador.
+
+> Este README es la referencia de **qué hace la aplicación**. Cada cambio que añada, quite o modifique una
+> funcionalidad tiene que actualizar la sección [Funcionalidades](#funcionalidades) y el
+> [historial](#historial-de-cambios). Las normas para trabajar en el código están en [CLAUDE.md](CLAUDE.md).
+
+---
+
+## Funcionalidades
+
+### Resumen
+- Nota del equipo (0-100) con su valoración (Excelente ≥ 90, Bien ≥ 75, Mejorable ≥ 50, Necesita atención), barra y resumen.
+- Cinco tarjetas de estado y «Las 3 cosas que deberías hacer».
+- «Arreglar todo lo seguro»: junta en una sola confirmación los atajos sin riesgo (vaciar cachés, plan de energía, Modo juego).
+- Gráfica de la nota de los últimos 30 días y tendencias (unidades que se llenarán, contadores SMART que suben, desgaste NVMe, arranques más lentos).
+- Exportar informe en HTML o Markdown y «Copiar resumen», con opción de ocultar números de serie.
+- Enlace «¿Cómo se calcula?» que lleva a la explicación de la nota.
+
+### Diagnóstico
+- Comprobaciones en paralelo, cada una con tiempo límite y errores aislados (`IHealthCheck` + `DiagnosticRunner`).
+- Cada hallazgo explica por qué importa, cómo arreglarlo y ofrece atajos (abrir carpeta o ajuste de Windows, ir a otra pestaña, vaciar, «Ya lo he solucionado»…).
+- **«¿Cómo se calcula la nota?»**: desglose por categoría («Así sale tu nota») y reglas.
+  - Se parte de 100. Crítico −40, Aviso −15, Sugerencia −5, Información 0.
+  - Cada categoría resta como mucho 50.
+  - Topes por comprobación: aplicaciones con Chromium propio −8 como mucho; copias de seguridad −10 como mucho.
+  - Los hallazgos dados por solucionados no cuentan.
+- Comprobaciones:
+  | Categoría | Qué mira |
+  |---|---|
+  | Discos | Salud SMART, temperatura por tipo de disco |
+  | Almacenamiento | TRIM, configuración, enlace PCIe por debajo de su velocidad |
+  | Memoria | XMP/EXPO desactivado, canales de RAM |
+  | Espacio | Espacio libre, basura conocida |
+  | Arranque | Tiempo de arranque y culpables, programas al iniciar sesión, tareas programadas frecuentes |
+  | Aplicaciones | Chromium/Electron incrustado y desactualizado, runtimes sin soporte o repetidos, aplicaciones que fallan |
+  | Sistema | Pantallazos azules (código explicado), errores WHEA, batería, controlador de la gráfica, opciones de Windows |
+  | Seguridad | Windows Update y reinicios pendientes, antivirus y firewall, **copias de seguridad** (OneDrive, Historial de archivos, puntos de restauración) |
+
+### Salud del hardware
+- Inventario: CPU, RAM, GPU, discos físicos (tipo, bus) y volúmenes.
+- SMART detallado con explicación de cada atributo; NVMe sin administrador (IOCTL), SATA con administrador o a través del servicio.
+- Anillo de vida del disco, evolución de cada volumen y filtro «solo importantes».
+
+### Sensores
+- Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos.
+- Avisos de temperatura alta, limitación térmica y ventilador parado.
+- Controlador PawnIO (firmado, se instala aparte). PCHealth no usa WinRing0; sin controlador oculta los valores que serían inventados.
+
+### Navegadores escondidos
+- Detecta aplicaciones con su propia copia de Chromium (Electron, CEF, Qt WebEngine, NW.js), en Archivos de programa, AppData, Steam, Epic y la Store.
+- Versión de Chromium y antigüedad, espacio en disco, RAM ahora, si arranca con Windows y alternativas web.
+- Tabla ordenable por nombre, motor, disco, RAM y arranque.
+- «Buscar actualizaciones» con winget y botón «Actualizar» por aplicación.
+
+### Espacio en disco
+- Escaneo paralelo (o lectura directa de la MFT con administrador), árbol de carpetas y treemap con zoom.
+- Tipos de archivo, archivos grandes por antigüedad, duplicados (tamaño → hash de extremos → xxHash) y «Basura conocida» (28 ubicaciones con nivel de seguridad).
+- Con el modo de acciones: enviar a la Papelera, vaciar cachés, borrar `node_modules`.
+
+### Actualizaciones
+- Pregunta a winget qué programas del equipo tienen versión nueva (la primera vez que se abre la pestaña; buscar no instala nada).
+- Lista con casillas, versión instalada y nueva; «Actualizar» por fila o «Actualizar N seleccionadas» en una sola ventana de winget.
+- **«Qué trae»**: flecha que despliega un resumen de las novedades de la versión (de la ficha de winget, sin autores ni cambios internos) y enlace a las notas completas.
+
+### Modo de acciones
+- Desactivado por defecto (casilla arriba a la derecha). Cada acción enseña qué se va a tocar, cuánto ocupa y cómo deshacerla.
+- Acciones: Papelera, vaciar cachés, quitar o volver a poner programas del inicio (reversible), plan de energía Equilibrado, Modo juego, desinstalar, actualizar con winget.
+- **Punto de restauración**: antes de desinstalar o actualizar, la confirmación ofrece (marcado) crear un punto de restauración de Windows. Pide permiso de administrador solo para ese paso; si ya hay uno de menos de 24 h, se reutiliza.
+- Registro de acciones en `%LOCALAPPDATA%\PCHealth\acciones.log` (`pchealth acciones`).
+
+### Historial, servicio y bandeja
+- Una medición al día en SQLite (`%LOCALAPPDATA%\PCHealth\history.db`) y tendencias de 30 días.
+- Servicio de Windows opcional (`PCHealth.Service`): mide a diario aunque no se abra la app y da SMART SATA y arranques sin administrador, por una tubería con nombre de solo lectura.
+- Icono en la bandeja y notificaciones con cada tendencia nueva.
+- Aviso de versión nueva consultando las versiones de GitHub (desactivable con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealth\ajustes.json`).
+
+### Línea de órdenes (`pchealth`)
+`diagnostico [--json]`, `navegadores [--json]`, `espacio C: [--top N] [--profundidad N] [--comparar]`, `basura`, `sensores`,
+`historial`, `acciones`, `servicio estado|instalar|desinstalar`, `version`.
+
+---
 
 ## Estructura
 
 ```
 src/
-  PCHealth.Core/   Lógica pura: modelos, recogida de datos (WMI, SMART…), escaneo, treemap
-  PCHealth.Cli/    App de consola
-  PCHealth.App/    App de escritorio (WPF, MVVM con CommunityToolkit.Mvvm)
-  PCHealth.Service/ Servicio de Windows (medición diaria y datos de administrador)
-installer/         Instalador MSI (WiX)
-packaging/winget/  Plantillas de los manifiestos de winget
-build/             publish.ps1 (portables + MSI, firma opcional) y winget.ps1
-tests/
-  PCHealth.Tests/  Tests xUnit (algoritmo del treemap, parseo SMART)
+  PCHealth.Core/     Lógica: modelos, lectura de datos (WMI, SMART, eventos, registro), diagnóstico, acciones, escaneo
+  PCHealth.App/      Aplicación de escritorio (WPF, MVVM)
+  PCHealth.Cli/      Aplicación de consola
+  PCHealth.Service/  Servicio de Windows (medición diaria y datos de administrador)
+tests/PCHealth.Tests/ Pruebas xUnit
+installer/           Instalador MSI (WiX)
+packaging/winget/    Plantillas de los manifiestos de winget
+build/               publish.ps1, winget.ps1 y make-icon.py
+docs/PLAN.md         Plan detallado de las fases 5 a 14
 ```
 
-## Uso
+## Compilar y probar
+
+Requisitos: Windows 10/11 x64 y el SDK de .NET 10.
 
 ```powershell
-dotnet run --project src/PCHealth.App                    # aplicación gráfica
-dotnet test                                              # tests
-dotnet run --project src/PCHealth.Cli                    # inventario + salud SMART + diagnóstico
-dotnet run --project src/PCHealth.Cli -- diagnostico     # solo el diagnóstico (añade --json para JSON)
-dotnet run --project src/PCHealth.Cli -- navegadores     # apps con su propia copia de Chromium (añade --json)
-dotnet run --project src/PCHealth.Cli -- espacio C:      # analizador de espacio
+dotnet build PCHealth.slnx
+dotnet test
+dotnet run --project src/PCHealth.App                     # aplicación
+dotnet run --project src/PCHealth.Cli -- diagnostico      # diagnóstico en consola
 ```
 
-Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta la terminal como administrador.
+Opciones de la aplicación útiles para probar: `--pestana resumen|diagnostico|salud|sensores|navegadores|espacio|actualizaciones`,
+`--tema claro|oscuro`, `--captura archivo.png` (guarda una captura y se cierra).
 
-### Publicar
+Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta como administrador (o instala el servicio).
+
+## Publicar
 
 ```powershell
-./build/publish.ps1 [-Version 1.2.3] [-Repository propietario/PCHealth]
+./build/publish.ps1 -Version 1.2.3 -Repository propietario/PCHealth
 ```
 
-Deja en `artifacts/` la app y la CLI portables (un solo `.exe` autocontenido cada una) y
-`PCHealth-<versión>-x64.msi`, que instala app, CLI (en el PATH) y servicio en `%ProgramFiles%\PCHealth`.
-Con `-Repository`, la app y `pchealth version` avisan de versiones nuevas publicadas en ese repositorio.
-Al subir una etiqueta `vX.Y.Z`, GitHub Actions hace todo esto, firma si hay certificado
-(secretos `SIGNING_CERT_BASE64` y `SIGNING_CERT_PASSWORD`), genera los manifiestos de winget y crea la versión.
+Deja en `artifacts/` la app y la CLI portables (un `.exe` autocontenido cada una) y `PCHealth-<versión>-x64.msi`,
+que instala app, CLI (en el PATH) y servicio. Al subir una etiqueta `vX.Y.Z`, GitHub Actions compila, prueba,
+firma si hay certificado (secretos `SIGNING_CERT_BASE64` y `SIGNING_CERT_PASSWORD`), genera los manifiestos de winget y crea la versión.
+Los ejecutables todavía **no están firmados**, así que Windows SmartScreen avisa al abrirlos.
 
-## Hoja de ruta
+## Colaborar
 
-- [x] **Fase 0** – Esqueleto de la solución y repositorio git
-- [x] **Fase 1** – Inventario: CPU, RAM, GPU, discos físicos (tipo, bus, salud de Windows) y volúmenes
-- [x] **Fase 2** – Salud SMART detallada (atributos, temperatura, horas, desgaste NVMe) y evaluación Bueno/Precaución/Malo
-  - NVMe: log de salud vía `IOCTL_STORAGE_QUERY_PROPERTY` (funciona sin admin)
-  - SATA: comando SMART vía ATA pass-through / `SMART_RCV_DRIVE_DATA` (**requiere administrador**)
-- [x] **Fase 3** – Analizador de espacio: escaneo recursivo, tamaño por carpeta y por extensión
-  - `pchealth espacio C: [--top N] [--profundidad N]` (Ctrl+C detiene y muestra lo escaneado)
-  - Escaneo paralelo con `FileSystemEnumerable`; salta junctions/symlinks para no contar dos veces
-  - Mejora futura: leer la MFT de NTFS directamente (como WizTree) para escanear en segundos
-- [x] **Fase 4** – Interfaz gráfica (WPF): panel de salud + treemap
-  - Pestaña *Salud*: resumen del equipo, tarjetas por disco, atributos SMART / log NVMe
-  - Pestaña *Espacio*: árbol de carpetas, tipos de archivo y treemap squarified
-  - Treemap: doble clic entra en la carpeta, clic derecho sube, clic selecciona
-- [x] **Fase 5** – Correcciones y comprobaciones de hardware (XMP, canales de RAM, TRIM, enlace PCIe…)
-  - Avisos (ahora en la pestaña *Diagnóstico*) y umbrales de temperatura por tipo de disco
-  - Pendiente: usar los umbrales WCTEMP/CCTEMP que declara cada NVMe
-- [x] **Fase 6** – Motor de diagnóstico y pestaña «Diagnóstico» con puntuación del equipo
-  - `IHealthCheck` + `DiagnosticRunner` (en paralelo, con tiempo límite y errores aislados); puntuación 0-100
-  - Comprobaciones: salud SMART, espacio libre, configuración del almacenamiento, enlace PCIe y memoria
-- [x] **Fase 7** – Detector de Chromium/Electron incrustado (disco, RAM, versión, arranque)
-  - Electron, CEF, Qt WebEngine y NW.js en Archivos de programa, AppData, Steam, Epic y juegos de la Store
-  - Versión de Chromium y antigüedad estimada, procesos y RAM, arranque con Windows y alternativas web
-  - Pestaña «Navegadores escondidos» y comprobación en el diagnóstico; las versiones se cachean en `%LOCALAPPDATA%\PCHealth`
-- [x] **Fase 8** – Rendimiento oculto: arranque, runtimes duplicados, WHEA/BSOD, batería…
-  - Pantallazos azules (código explicado y minivolcado) y apagados bruscos; errores WHEA por componente
-  - Tiempo de arranque y culpables (administrador), programas al iniciar sesión y tareas programadas frecuentes
-  - Aplicaciones que fallan, runtimes sin soporte o repetidos, desgaste de batería, controlador de la gráfica
-  - Opciones de Windows (plan de energía, integridad de memoria, Modo juego, HAGS) solo como información
-- [x] **Fase 9** – Espacio avanzado: basura conocida, antigüedad, duplicados, lectura de la MFT
-  - Catálogo de 28 ubicaciones (temporales, cachés de shaders, navegadores, npm/pip/NuGet…, Windows.old, discos de WSL/Docker) con nivel de seguridad; `pchealth basura`
-  - Lista plana de archivos filtrada por tamaño y antigüedad; duplicados por tamaño → hash de extremos → xxHash completo, sin contar enlaces duros
-  - Lectura directa de la MFT en NTFS cuando se ejecuta como administrador (`pchealth espacio C:\ --comparar`), con vuelta al recorrido normal
-- [x] **Fase 10** – Interfaz: modo oscuro/Mica, panel general, treemap y exportar informe
-  - Tema claro y oscuro que sigue al de Windows en vivo (o `--tema claro|oscuro`), Fluent con Mica y Segoe Fluent Icons
-  - Pestaña Resumen: puntuación, 5 tarjetas de estado y «Las 3 cosas que deberías hacer»; informe en HTML o Markdown y «Copiar resumen», con opción de ocultar números de serie
-  - Treemap con nombres, leyenda, menú contextual, ruta clicable, Retroceso para subir y zoom animado; iconos del sistema en el árbol y % del análisis
-  - Salud: anillo de vida, explicación de cada atributo SMART, valor bruto en hexadecimal y filtro «solo importantes»
-- [x] **Fase 11** – Sensores de temperatura y ventiladores (LibreHardwareMonitor)
-  - Pestaña Sensores con gráficas en vivo de los últimos 5 minutos (temperatura y carga de CPU y GPU) y tabla de todos los sensores con mínimo y máximo; `pchealth sensores`
-  - Avisos de temperatura alta, de limitación térmica (distancia a TjMax o caída de frecuencia con carga y calor) y de ventilador parado con la CPU caliente
-  - Controlador: PawnIO (firmado, se instala aparte); PCHealth no instala ni usa WinRing0. Sin él se ocultan los valores de CPU que serían inventados y la interfaz explica qué falta
-- [x] **Fase 12** – Historial en SQLite, tendencias y alertas
-  - Una medición al día en `%LOCALAPPDATA%\PCHealth\history.db` (puntuación, ocupación de cada unidad, valores SMART clave por número de serie, hallazgos y tiempo de arranque si hay permisos); se guarda al analizar en la app o con `pchealth diagnostico`
-  - Tendencias de los últimos 30 días: unidades que se llenarán (regresión lineal), contadores SMART que suben, desgaste de SSD NVMe, caídas de la puntuación y arranques más lentos
-  - Gráfica de la puntuación y tendencias en Resumen; evolución de cada volumen en Salud; `pchealth historial`
-  - Icono en la bandeja del sistema y notificación de Windows con cada tendencia nueva (mientras la app está abierta)
-- [x] **Fase 13** – Servicio en segundo plano
-  - Proyecto `PCHealth.Service` (servicio de Windows como `LocalSystem`): una medición al día en `%ProgramData%\PCHealth\history.db` (volúmenes, SMART y último arranque) aunque no se abra la app; la carpeta solo la pueden escribir el sistema y los administradores
-  - Tubería con nombre `PCHealth.Service` (solo sistema, administradores y usuarios con sesión en el equipo; nada por red), con órdenes de solo lectura: `status`, `smart` y `boot`. El cliente comprueba que el servidor esté en la sesión 0, para que ningún programa normal pueda hacerse pasar por el servicio
-  - Sin ser administrador, la app y la CLI piden al servicio el SMART de los discos SATA y el registro de arranques; el historial del usuario se junta con el del servicio día a día. Sin servicio todo sigue funcionando como antes
-  - `pchealth servicio estado|instalar|desinstalar [--ruta CARPETA]`: instalar (desde una consola de administrador) copia el servicio a `%ProgramFiles%\PCHealth\Servicio` y lo registra con arranque automático retrasado
-  - Para probarlo sin instalar: ejecutar `PCHealth.Service.exe` como programa normal con `PCHEALTH_PIPE` y `PCHEALTH_SERVICE_DB`
-- [x] **Fase 14** – Modo de acciones opcional y distribución
-  - Modo de acciones (desactivado por defecto, casilla arriba a la derecha): enviar a la Papelera desde el mapa, vaciar cachés seguras de «Basura conocida», borrar `node_modules`, quitar o volver a poner una app en el inicio (vía `StartupApproved`, reversible) y abrir su desinstalador
-  - Cada acción enseña antes la lista, el tamaño y cómo deshacerla, y queda anotada en `%LOCALAPPDATA%\PCHealthcciones.log` (`pchealth acciones`). Al borrar no se siguen enlaces y se rechazan rutas generales
-  - Versión común en `Directory.Build.props`; `build/publish.ps1` genera portables de un solo archivo y el MSI (WiX), que registra el servicio con arranque retrasado y reinicio si falla. Si el servicio está instalado a mano, el MSI pide desinstalarlo antes
-  - Avisos de versión nueva consultando las versiones de GitHub (`pchealth version`); se puede desactivar con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealthjustes.json`
-  - Manifiestos de winget, firma opcional y GitHub Actions: compilación y tests en cada push y publicación en cada etiqueta
+1. Crea una rama desde `main` (`git switch -c mi-cambio`).
+2. Haz el cambio con sus pruebas; `dotnet build` y `dotnet test` tienen que pasar.
+3. Actualiza este README (Funcionalidades e historial) si cambia lo que hace la aplicación.
+4. Abre un pull request; CI compila y pasa las pruebas.
+
+---
+
+## Historial de cambios
+
+### 0.16.0
+- Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.
+- **Punto de restauración** antes de desinstalar o actualizar.
+- Comprobación de **copias de seguridad** (tope de −10 en la nota).
+- Explicación de la nota en Diagnóstico («¿Cómo se calcula la nota?»).
+- Navegadores escondidos: tabla ordenable, buscar y aplicar actualizaciones con winget; Chromium propio resta como mucho 8.
+- Rediseño visual: paleta petróleo, nota con número grande y barra, nuevo icono.
+
+### 0.15.0
+- Atajos en todos los hallazgos, «Arreglar todo lo seguro», progreso del análisis y comprobaciones de seguridad (Windows Update, antivirus, firewall).
+
+### Fases 0-14 (hasta 0.14.0)
+- 0-4: esqueleto, inventario, SMART, analizador de espacio, interfaz WPF con treemap.
+- 5-6: comprobaciones de hardware y motor de diagnóstico con nota.
+- 7: detector de Chromium/Electron incrustado.
+- 8: rendimiento oculto (arranque, BSOD, WHEA, runtimes, batería).
+- 9: espacio avanzado (basura conocida, duplicados, MFT).
+- 10: tema claro/oscuro, Resumen e informes.
+- 11: sensores. 12: historial y tendencias. 13: servicio en segundo plano.
+- 14: modo de acciones, instalador MSI, winget y GitHub Actions.
 
 Detalle de cada fase en [docs/PLAN.md](docs/PLAN.md).

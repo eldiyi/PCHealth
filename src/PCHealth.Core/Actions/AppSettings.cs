@@ -16,6 +16,9 @@ public sealed record AppSettings
     /// <summary>Comprobar en GitHub si hay una versión nueva al abrir la app.</summary>
     public bool CheckForUpdates { get; init; } = true;
 
+    /// <summary>Avisos dados por solucionados con «Ya lo he solucionado» (ver <see cref="Diagnostics.RemedyKind.Dismiss"/>).</summary>
+    public IReadOnlyList<string> DismissedFindings { get; init; } = [];
+
     public static string DefaultPath =>
         Environment.GetEnvironmentVariable("PCHEALTH_SETTINGS") is { Length: > 0 } custom
             ? custom

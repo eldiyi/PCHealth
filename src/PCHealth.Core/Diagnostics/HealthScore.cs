@@ -11,6 +11,17 @@ public sealed record HealthScore(int Value, string Label)
     public const int SuggestionPenalty = 5;
     public const int MaxPenaltyPerCategory = 50;
 
+    /// <summary>
+    /// Comprobaciones que restan menos que el resto. El Chromium de dentro de Discord, Spotify… depende de quien hace
+    /// la aplicación: conviene saberlo y actualizarlas, pero el usuario no puede arreglar el motor y no debe hundir la nota.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> MaxPenaltyPerCheck = new Dictionary<string, int>
+    {
+        ["apps.chromium"] = 8,
+        // Sin copia de seguridad se avisa (es grave si el disco falla), pero el equipo funciona igual de bien: resta algo menos.
+        ["security.backup"] = 10,
+    };
+
     public static int PenaltyOf(Severity s) => s switch
     {
         Severity.Critical => CriticalPenalty,
@@ -21,11 +32,36 @@ public sealed record HealthScore(int Value, string Label)
 
     public static HealthScore Compute(IEnumerable<CheckOutcome> outcomes)
     {
-        var penalty = outcomes
-            .GroupBy(o => o.Category)
-            .Sum(g => Math.Min(MaxPenaltyPerCategory, g.SelectMany(o => o.Findings).Sum(f => PenaltyOf(f.Severity))));
-        var value = Math.Clamp(100 - penalty, 0, 100);
+        var value = Math.Clamp(100 - Breakdown(outcomes).Sum(c => c.Applied), 0, 100);
         return new HealthScore(value, LabelFor(value));
+    }
+
+    /// <summary>
+    /// Lo que resta cada categoría, para explicar la nota: cuántos hallazgos de cada gravedad tiene, lo que sumarían
+    /// sin límites y lo que de verdad se resta. Solo las categorías que restan algo, de más a menos.
+    /// </summary>
+    public static IReadOnlyList<CategoryPenalty> Breakdown(IEnumerable<CheckOutcome> outcomes)
+        => outcomes
+            .GroupBy(o => o.Category)
+            .Select(g =>
+            {
+                var findings = g.SelectMany(o => o.Findings).ToList();
+                return new CategoryPenalty(
+                    g.Key,
+                    findings.Count(f => f.Severity == Severity.Critical),
+                    findings.Count(f => f.Severity == Severity.Warning),
+                    findings.Count(f => f.Severity == Severity.Suggestion),
+                    findings.Sum(f => PenaltyOf(f.Severity)),
+                    Math.Min(MaxPenaltyPerCategory, g.Sum(PenaltyOf)));
+            })
+            .Where(c => c.Raw > 0)
+            .OrderByDescending(c => c.Applied)
+            .ToList();
+
+    private static int PenaltyOf(CheckOutcome o)
+    {
+        var sum = o.Findings.Sum(f => PenaltyOf(f.Severity));
+        return MaxPenaltyPerCheck.TryGetValue(o.Id, out var cap) ? Math.Min(cap, sum) : sum;
     }
 
     public static string LabelFor(int value) => value switch
@@ -35,4 +71,10 @@ public sealed record HealthScore(int Value, string Label)
         >= 50 => "Mejorable",
         _ => "Necesita atención",
     };
+}
+
+/// <summary>Lo que resta una categoría: <see cref="Raw"/> es la suma sin límites y <see cref="Applied"/> lo que cuenta.</summary>
+public sealed record CategoryPenalty(DiagnosticCategory Category, int Critical, int Warnings, int Suggestions, int Raw, int Applied)
+{
+    public bool IsCapped => Applied < Raw;
 }

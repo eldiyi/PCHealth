@@ -22,6 +22,12 @@
     <UseWPF>true</UseWPF>
     <!-- Solo para el icono de la bandeja del sistema (NotifyIcon). -->
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Icono del .exe: lo usan la barra de tareas, el Explorador y, por defecto, las ventanas. Se genera con build/make-icon.py. -->
+    <ApplicationIcon>Assets\pchealth.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\pchealth.ico" />
+  </ItemGroup>
 
 </Project>

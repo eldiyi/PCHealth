@@ -29,6 +29,7 @@ public sealed class TreemapControl : FrameworkElement
     private readonly Dictionary<Color, Brush> _cushions = [];
     private readonly Pen _leafPen;
     private readonly Pen _folderPen;
+    private readonly Pen _topFolderPen;
 
     private Cell? _rootCell;
     private Dictionary<FsNode, RectD> _rects = [];
@@ -37,10 +38,13 @@ public sealed class TreemapControl : FrameworkElement
 
     public TreemapControl()
     {
-        _leafPen = new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0, 0, 0)), 0.5);
+        _leafPen = new Pen(new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)), 0.6);
         _leafPen.Freeze();
-        _folderPen = new Pen(new SolidColorBrush(Color.FromArgb(0x60, 0x1A, 0x1E, 0x26)), 1);
+        _folderPen = new Pen(new SolidColorBrush(Color.FromArgb(0x80, 0x1A, 0x1E, 0x26)), 1);
         _folderPen.Freeze();
+        // Los dos primeros niveles (con «Todos los discos», el disco y sus carpetas), un poco más marcados para ver de un vistazo los bloques grandes.
+        _topFolderPen = new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0x1A, 0x1E, 0x26)), 1.5);
+        _topFolderPen.Freeze();
         AddVisualChild(_map);
         AddVisualChild(_overlay);
         ClipToBounds = true;
@@ -147,7 +151,7 @@ public sealed class TreemapControl : FrameworkElement
             var bounds = new RectD(0, 0, ActualWidth, ActualHeight);
             if (Root is { Size: > 0 } root && bounds.Area > 0)
             {
-                _rootCell = Build(dc, root, bounds, isRoot: true);
+                _rootCell = Build(dc, root, bounds, depth: 0);
                 DrawLabels(dc, _rootCell);
             }
         }
@@ -259,7 +263,7 @@ public sealed class TreemapControl : FrameworkElement
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, duration) { EasingFunction = ease });
     }
 
-    private Cell Build(DrawingContext dc, FsNode node, RectD r, bool isRoot)
+    private Cell Build(DrawingContext dc, FsNode node, RectD r, int depth)
     {
         var cell = new Cell(r, node);
         _rects[node] = r;
@@ -284,11 +288,11 @@ public sealed class TreemapControl : FrameworkElement
         {
             var cr = rects[i];
             if (cr.Width < MinDraw || cr.Height < MinDraw) continue; // demasiado pequeño para verse
-            cell.Children.Add(Build(dc, children[i], cr, isRoot: false));
+            cell.Children.Add(Build(dc, children[i], cr, depth + 1));
         }
 
         // Contorno fino encima de los hijos para distinguir dónde empieza y acaba cada carpeta.
-        if (!isRoot) dc.DrawRectangle(null, _folderPen, ToRect(r));
+        if (depth > 0) dc.DrawRectangle(null, depth <= 2 ? _topFolderPen : _folderPen, ToRect(r));
         return cell;
     }
 

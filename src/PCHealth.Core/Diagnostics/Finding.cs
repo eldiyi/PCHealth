@@ -46,6 +46,11 @@ public enum RemedyKind
     EmptyRecycleBin,
     /// <summary>Vaciar el contenido de unas carpetas de cachés (modo de acciones, con vista previa).</summary>
     EmptyFolders,
+    /// <summary>
+    /// «Ya lo he solucionado»: oculta el hallazgo hasta que vuelva a pasar (Target: clave con la fecha del último suceso,
+    /// así un suceso nuevo cambia la clave y el aviso vuelve a salir).
+    /// </summary>
+    Dismiss,
 }
 
 /// <summary>Un atajo para resolver un hallazgo desde la aplicación.</summary>
@@ -72,6 +77,10 @@ public sealed record Remedy(RemedyKind Kind, string Label, string? Target = null
     public static Remedy Program(string label, string exe, string? args = null) => new(RemedyKind.OpenSettings, label, exe, Arguments: args);
     public static Remedy Tab(string label, string tab) => new(RemedyKind.ShowTab, label, tab);
     public static Remedy Folder(string path, string label = "Abrir la carpeta") => new(RemedyKind.OpenFolder, label, path);
+
+    /// <summary>Ocultar un aviso basado en sucesos pasados hasta que haya uno nuevo (después de <paramref name="last"/>).</summary>
+    public static Remedy Dismiss(string checkId, DateTime last) =>
+        new(RemedyKind.Dismiss, "Ya lo he solucionado", $"{checkId}@{last:yyyy-MM-ddTHH:mm}");
 
     public static readonly Remedy ReliabilityMonitor = Program("Abrir el Monitor de confiabilidad", "perfmon.exe", "/rel");
     public static readonly Remedy StartupApps = Settings("Abrir Aplicaciones de arranque", "ms-settings:startupapps");

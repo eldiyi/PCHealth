@@ -14,7 +14,7 @@ namespace PCHealth.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>Índices de las pestañas, en el orden del XAML.</summary>
-    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, SensorsTab = 3, ChromiumTab = 4, SpaceTab = 5;
+    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, SensorsTab = 3, ChromiumTab = 4, SpaceTab = 5, UpdatesTab = 6;
 
     public OverviewViewModel Overview { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
@@ -22,6 +22,7 @@ public sealed partial class MainViewModel : ObservableObject
     public SensorsViewModel Sensors { get; } = new();
     public ChromiumAppsViewModel Chromium { get; } = new();
     public SpaceViewModel Space { get; } = new();
+    public UpdatesViewModel Updates { get; } = new();
     public ActionsService Actions => ActionsService.Instance;
 
     public MainViewModel()
@@ -31,6 +32,31 @@ public sealed partial class MainViewModel : ObservableObject
             if (RefreshCommand.CanExecute(null)) await RefreshAsync();
         };
         Actions.NavigateRequested += (_, tab) => SelectedTab = TabIndex(tab);
+        Actions.DismissedChanged += (_, _) => ShowReport();
+    }
+
+    private DiagnosticContext? _ctx;
+    private DiagnosticReport? _fullReport;
+
+    /// <summary>Enseña el último informe sin los avisos dados por solucionados. Devuelve el informe filtrado.</summary>
+    private DiagnosticReport? ShowReport()
+    {
+        if (_ctx is null || _fullReport is null) return null;
+        var report = _fullReport.WithoutDismissed(AppSettings.Load().DismissedFindings, out var hidden);
+        Diagnostics.Load(report, hidden);
+        Overview.Load(_ctx, report);
+        return report;
+    }
+
+    /// <summary>Olvida los «Ya lo he solucionado» cuyo aviso ya no sale (el suceso ha salido del periodo que se mira).</summary>
+    private static void PruneDismissed(DiagnosticReport full)
+    {
+        var settings = AppSettings.Load();
+        var current = full.Findings.SelectMany(DiagnosticReport.DismissKeys).ToHashSet();
+        var kept = settings.DismissedFindings.Where(current.Contains).ToList();
+        if (kept.Count == settings.DismissedFindings.Count) return;
+        try { (settings with { DismissedFindings = kept }).Save(); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Nombre de pestaña (como en --pestana) → índice.</summary>
@@ -41,6 +67,7 @@ public sealed partial class MainViewModel : ObservableObject
         "sensores" => SensorsTab,
         "navegadores" => ChromiumTab,
         "espacio" => SpaceTab,
+        "actualizaciones" => UpdatesTab,
         _ => OverviewTab,
     };
 
@@ -86,6 +113,8 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedTabChanged(int value)
     {
         if (value == SensorsTab) _ = Sensors.StartAsync();
+        // Buscar no instala nada: la primera vez que se abre la pestaña se pregunta a winget sin esperar a que se pulse.
+        if (value == UpdatesTab && !Updates.HasChecked && Updates.CheckCommand.CanExecute(null)) Updates.CheckCommand.Execute(null);
     }
 
     [ObservableProperty]
@@ -113,9 +142,10 @@ public sealed partial class MainViewModel : ObservableObject
 
             // El análisis de apps con Chromium lo comparten la comprobación y su pestaña.
             var chromium = LoadChromiumAsync(ctx);
-            var report = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
-            Diagnostics.Load(report);
-            Overview.Load(ctx, report);
+            _fullReport = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
+            _ctx = ctx;
+            PruneDismissed(_fullReport);
+            var report = ShowReport()!;
 
             // Medición del día en el historial (SQLite) y tendencias de los últimos 30 días.
             var history = await Task.Run(() => HistoryService.RecordAndAnalyze(ctx, report, markNotified: NotificationsEnabled));
@@ -144,6 +174,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void GoToDiagnostics() => SelectedTab = DiagnosticsTab;
+
+    [RelayCommand]
+    private void ExplainScore()
+    {
+        Diagnostics.ShowScoreInfo = true;
+        SelectedTab = DiagnosticsTab;
+    }
 
     private async Task LoadChromiumAsync(DiagnosticContext ctx)
     {

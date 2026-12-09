@@ -61,7 +61,7 @@ public sealed class EmbeddedChromiumCheck : IHealthCheck
                     : $"{inUse.Count} aplicaciones en uso tienen un Chromium de hace más de un año",
                 "Chromium corrige fallos de seguridad cada pocas semanas. Estas copias no se actualizan con tu navegador: " +
                 "arrastran vulnerabilidades ya públicas y las tienen activas mientras están abiertas.",
-                "Actualízalas desde su propia opción de actualización o descarga la última versión de su web; " +
+                "Actualízalas desde su propia opción de actualización, con «Buscar actualizaciones» en Navegadores escondidos o desde su web; " +
                 "si alguna ya no la usas, desinstálala.",
                 Describe(inUse, today),
                 Remedies: [Remedy.Tab("Ver las aplicaciones", "navegadores")]));

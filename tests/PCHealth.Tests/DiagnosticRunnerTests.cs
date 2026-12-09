@@ -117,6 +117,36 @@ public class DiagnosticRunnerTests
         Assert.Equal("Necesita atención", score.Label);
     }
 
+    [Fact]
+    public void Breakdown_explains_what_each_category_subtracts()
+    {
+        var outcomes = new[]
+        {
+            Outcome(DiagnosticCategory.Espacio, Enumerable.Repeat(F(Severity.Warning), 4).ToArray()), // 60 → tope de 50
+            Outcome(DiagnosticCategory.Memoria, F(Severity.Suggestion), F(Severity.Info)),
+            Outcome(DiagnosticCategory.Discos),
+        };
+        var parts = HealthScore.Breakdown(outcomes);
+
+        Assert.Equal([DiagnosticCategory.Espacio, DiagnosticCategory.Memoria], parts.Select(p => p.Category));
+        Assert.Equal(new CategoryPenalty(DiagnosticCategory.Espacio, 0, 4, 0, 60, 50), parts[0]);
+        Assert.True(parts[0].IsCapped);
+        Assert.Equal(5, parts[1].Applied);
+        Assert.Equal(100 - 55, HealthScore.Compute(outcomes).Value);
+    }
+
+    [Fact]
+    public void Score_embedded_chromium_only_costs_a_few_points()
+    {
+        // Un aviso y dos sugerencias restarían 25; el Chromium de dentro de las apps no lo controla el usuario.
+        var chromium = Outcome(DiagnosticCategory.Aplicaciones, F(Severity.Warning), F(Severity.Suggestion), F(Severity.Suggestion)) with { Id = "apps.chromium" };
+        Assert.Equal(100 - HealthScore.MaxPenaltyPerCheck["apps.chromium"], HealthScore.Compute([chromium]).Value);
+
+        // Otra comprobación de la misma categoría sigue restando lo suyo.
+        var other = Outcome(DiagnosticCategory.Aplicaciones, F(Severity.Warning));
+        Assert.Equal(100 - 8 - 15, HealthScore.Compute([chromium, other]).Value);
+    }
+
     // ------------------------------------------------------------ Comprobaciones
 
     [Fact]

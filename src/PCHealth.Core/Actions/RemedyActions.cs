@@ -16,7 +16,10 @@ public sealed record PreparedAction(ActionPlan Plan, Func<ActionResult> Execute)
             "Se hará lo siguiente:\n" + string.Join("\n", actions.Select(a => "• " + a.Plan.Title)),
             string.Join(" ", actions.Select(a => a.Plan.Undo).Distinct()),
             "Hacerlo todo",
-            actions.SelectMany(a => a.Plan.Items).ToList());
+            actions.SelectMany(a => a.Plan.Items).ToList())
+        {
+            ChangesSystem = actions.Any(a => a.Plan.ChangesSystem),
+        };
         return new PreparedAction(plan, () =>
         {
             var results = actions.Select(a =>

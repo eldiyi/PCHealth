@@ -18,6 +18,33 @@ public sealed record CheckOutcome(
 public sealed record DiagnosticReport(IReadOnlyList<CheckOutcome> Outcomes, HealthScore Score, TimeSpan Elapsed, DateTime CreatedAt)
 {
     public IEnumerable<Finding> Findings => Outcomes.SelectMany(o => o.Findings);
+
+    /// <summary>Claves de «Ya lo he solucionado» que tiene este hallazgo.</summary>
+    public static IEnumerable<string> DismissKeys(Finding f)
+        => (f.Remedies ?? []).Where(r => r.Kind == RemedyKind.Dismiss && r.Target is not null).Select(r => r.Target!);
+
+    /// <summary>
+    /// El informe sin los hallazgos que el usuario ha dado por solucionados (puntuación recalculada).
+    /// <paramref name="hidden"/> dice cuántos se han quitado.
+    /// </summary>
+    public DiagnosticReport WithoutDismissed(IEnumerable<string> dismissed, out int hidden)
+    {
+        var keys = dismissed.ToHashSet(StringComparer.Ordinal);
+        var count = 0;
+        var outcomes = Outcomes.Select(o =>
+        {
+            var kept = o.Findings.Where(f => !DismissKeys(f).Any(keys.Contains)).ToList();
+            if (kept.Count == o.Findings.Count) return o;
+            count += o.Findings.Count - kept.Count;
+            return o with
+            {
+                Findings = kept,
+                Status = o.Status == CheckStatus.HasFindings && kept.Count == 0 ? CheckStatus.Passed : o.Status,
+            };
+        }).ToList();
+        hidden = count;
+        return count == 0 ? this : this with { Outcomes = outcomes, Score = HealthScore.Compute(outcomes) };
+    }
 }
 
 /// <summary>
@@ -51,6 +78,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         new Checks.GpuDriverCheck(),
         new Checks.UpdatesCheck(),
         new Checks.SecurityCheck(),
+        new Checks.BackupCheck(),
     ];
 
     public static DiagnosticRunner CreateDefault() => new(DefaultChecks);

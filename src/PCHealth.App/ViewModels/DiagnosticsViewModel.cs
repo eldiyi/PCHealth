@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PCHealth.App.Theme;
 using PCHealth.Core.Diagnostics;
 
@@ -16,10 +17,10 @@ public sealed record FindingRow(string SeverityText, Brush Brush, string Title, 
 
     public static string SeverityLabel(Severity s) => s switch
     {
-        Severity.Critical => "CRÍTICO",
-        Severity.Warning => "AVISO",
-        Severity.Suggestion => "SUGERENCIA",
-        _ => "INFORMACIÓN",
+        Severity.Critical => "Crítico",
+        Severity.Warning => "Aviso",
+        Severity.Suggestion => "Sugerencia",
+        _ => "Información",
     };
 
     public static FindingRow From(Finding f) => new(
@@ -30,6 +31,12 @@ public sealed record FindingRow(string SeverityText, Brush Brush, string Title, 
 /// <summary>Una comprobación que no ha dado hallazgos, o que no se pudo hacer.</summary>
 public sealed record CheckRow(string Icon, Brush Brush, string Text);
 
+/// <summary>Una línea de «¿Cómo se calcula la nota?»: lo que resta una categoría.</summary>
+public sealed record ScoreLine(string Name, string Detail, string Points, string CapNote)
+{
+    public bool HasCapNote => CapNote.Length > 0;
+}
+
 /// <summary>Una categoría del diagnóstico con sus hallazgos y comprobaciones.</summary>
 public sealed record CategoryGroup(string Name, string Icon, Brush StatusBrush, string StatusText,
     IReadOnlyList<FindingRow> Findings, IReadOnlyList<CheckRow> Checks);
@@ -39,6 +46,30 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
 {
     public ObservableCollection<CategoryGroup> Groups { get; } = [];
 
+    /// <summary>Desglose de la nota: de 100 se resta lo de cada categoría.</summary>
+    public ObservableCollection<ScoreLine> ScoreLines { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScoreInfoToggleText))]
+    private bool _showScoreInfo;
+
+    public string ScoreInfoToggleText => ShowScoreInfo ? "Ocultar cómo se calcula" : "¿Cómo se calcula la nota?";
+
+    [ObservableProperty] private bool _hasScoreLines;
+    [ObservableProperty] private string _scoreTotalText = "";
+
+    [RelayCommand]
+    private void ToggleScoreInfo() => ShowScoreInfo = !ShowScoreInfo;
+
+    public static string Rules =>
+        $"Crítico −{HealthScore.CriticalPenalty} · Aviso −{HealthScore.WarningPenalty} · Sugerencia −{HealthScore.SuggestionPenalty} · Información no resta";
+    public static string CategoryCapRule =>
+        $"Cada categoría resta como mucho {HealthScore.MaxPenaltyPerCategory} puntos: un mismo problema repetido no hunde la nota entera.";
+    public static string ChromiumCapRule =>
+        $"Las aplicaciones con su propio Chromium restan como mucho {HealthScore.MaxPenaltyPerCheck["apps.chromium"]}: el motor depende de quien hace la aplicación, no de ti. " +
+        $"Las copias de seguridad restan como mucho {HealthScore.MaxPenaltyPerCheck["security.backup"]}: no tenerlas no hace el equipo más lento, aunque conviene arreglarlo.";
+    public static string LabelsRule => "90–100 Excelente · 75–89 Bien · 50–74 Mejorable · menos de 50 Necesita atención";
+
     [ObservableProperty] private bool _hasReport;
     [ObservableProperty] private int _score;
     [ObservableProperty] private string _scoreLabel = "";
@@ -47,11 +78,23 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     [ObservableProperty] private string _skippedText = "";
     [ObservableProperty] private bool _hasSkipped;
 
+    /// <summary>Avisos dados por solucionados («Ya lo he solucionado») que no se muestran.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHidden), nameof(HiddenText))]
+    private int _hiddenCount;
+
+    public bool HasHidden => HiddenCount > 0;
+    public string HiddenText => HiddenCount == 1 ? "1 aviso ocultado porque ya lo solucionaste" : $"{HiddenCount} avisos ocultados porque ya los solucionaste";
+
+    [RelayCommand]
+    private static void RestoreHidden() => ActionsService.Instance.RestoreDismissed();
+
     private static readonly Brush GoodBrush = Palette.Brush(Palette.Good);
     private static readonly Brush MutedBrush = Palette.Brush(Palette.Unknown);
 
-    public void Load(DiagnosticReport report)
+    public void Load(DiagnosticReport report, int hidden = 0)
     {
+        HiddenCount = hidden;
         Score = report.Score.Value;
         ScoreLabel = report.Score.Label;
         ScoreBrush = Palette.Brush(report.Score.Value switch
@@ -61,6 +104,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             >= 50 => Palette.Caution,
             _ => Palette.Bad,
         });
+
+        LoadScoreLines(report);
 
         var findings = report.Findings.ToList();
         var counts = findings.GroupBy(f => f.Severity).OrderByDescending(g => g.Key)
@@ -104,6 +149,28 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             Groups.Add(new CategoryGroup(CategoryName(cat.Key), CategoryIcon(cat.Key), statusBrush, statusText, rows, checks));
         }
         HasReport = true;
+    }
+
+    private void LoadScoreLines(DiagnosticReport report)
+    {
+        ScoreLines.Clear();
+        foreach (var p in HealthScore.Breakdown(report.Outcomes))
+        {
+            var parts = new List<string>();
+            if (p.Critical > 0) parts.Add($"{p.Critical} {Plural(Severity.Critical, p.Critical)}");
+            if (p.Warnings > 0) parts.Add($"{p.Warnings} {Plural(Severity.Warning, p.Warnings)}");
+            if (p.Suggestions > 0) parts.Add($"{p.Suggestions} {Plural(Severity.Suggestion, p.Suggestions)}");
+            ScoreLines.Add(new ScoreLine(
+                CategoryName(p.Category),
+                string.Join(", ", parts),
+                $"−{p.Applied}",
+                p.IsCapped ? $"sumaría −{p.Raw}; cuenta hasta su tope" : ""));
+        }
+        HasScoreLines = ScoreLines.Count > 0;
+        var lost = 100 - report.Score.Value;
+        ScoreTotalText = lost == 0
+            ? $"Nada resta: {report.Score.Value} de 100, {report.Score.Label.ToLowerInvariant()}."
+            : $"100 − {lost} = {report.Score.Value}, que se valora como «{report.Score.Label}».";
     }
 
     private static string Plural(Severity s, int n) => (s, n == 1) switch

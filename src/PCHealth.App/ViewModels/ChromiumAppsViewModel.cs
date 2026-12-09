@@ -32,6 +32,11 @@ public sealed record ChromiumAppRow(
 
     public bool HasAlternative => Alternative is not null;
     public bool HasCopies => CopiesText.Length > 0;
+
+    /// <summary>Versión más nueva que tiene winget, cuando se ha buscado y la hay.</summary>
+    public WingetUpgrade? Update { get; init; }
+    public bool HasUpdate => Update is not null;
+    public string UpdateText => Update is { } u ? $"Actualización disponible: {u.Version} → {u.Available}" : "";
 }
 
 /// <summary>Una aplicación que usa el WebView2 compartido.</summary>
@@ -103,7 +108,7 @@ public sealed partial class ChromiumAppsViewModel : ObservableObject
         AutostartDetail = "se abren al iniciar Windows";
 
         Apps.Clear();
-        foreach (var a in hidden) Apps.Add(ToRow(a, today));
+        foreach (var r in Sorted(hidden.Select(a => WithUpdate(ToRow(a, today))))) Apps.Add(r);
         HasApps = Apps.Count > 0;
 
         WebView2.Clear();
@@ -204,7 +209,108 @@ public sealed partial class ChromiumAppsViewModel : ObservableObject
         }
         var updated = row.App with { Autostart = entry with { Enabled = enable } };
         var index = Apps.IndexOf(row);
-        if (index >= 0) Apps[index] = ToRow(updated, DateOnly.FromDateTime(DateTime.Today));
+        if (index >= 0) Apps[index] = WithUpdate(ToRow(updated, DateOnly.FromDateTime(DateTime.Today)));
         ActionStatus = enable ? $"{row.Name} volverá a abrirse al iniciar sesión." : $"{row.Name} ya no se abrirá al iniciar sesión.";
+    }
+
+    // ================================================================= actualizaciones (winget)
+
+    /// <summary>Lo último que dijo winget; se vuelve a aplicar si se repite el análisis.</summary>
+    private IReadOnlyList<WingetUpgrade>? _upgrades;
+
+    private ChromiumAppRow WithUpdate(ChromiumAppRow row)
+        => _upgrades is null ? row : row with { Update = WingetUpdates.Match(row.Name, _upgrades) };
+
+    /// <summary>Solo consulta: no instala nada, así que no depende del modo de acciones.</summary>
+    [RelayCommand]
+    private async Task CheckUpdatesAsync()
+    {
+        ActionStatus = "Buscando actualizaciones con winget… (puede tardar medio minuto)";
+        IReadOnlyList<WingetUpgrade>? upgrades;
+        try { upgrades = await WingetUpdates.ReadAsync(); }
+        catch (OperationCanceledException) { upgrades = null; }
+        if (upgrades is null)
+        {
+            ActionStatus = "No se ha podido usar winget en este equipo. Se instala con «Instalador de aplicación» desde Microsoft Store; " +
+                           "mientras tanto, la mayoría de estas aplicaciones se actualiza sola al abrirla o desde sus ajustes.";
+            return;
+        }
+        _upgrades = upgrades;
+        for (var i = 0; i < Apps.Count; i++) Apps[i] = WithUpdate(Apps[i]);
+
+        var found = Apps.Count(a => a.HasUpdate);
+        ActionStatus = found switch
+        {
+            0 => "winget no tiene versiones nuevas de estas aplicaciones. Muchas se actualizan solas al abrirlas o desde su menú de ajustes.",
+            1 => "1 aplicación tiene una versión nueva en winget. El resto no está en winget o ya está al día; muchas se actualizan solas al abrirlas.",
+            var n => $"{n} aplicaciones tienen una versión nueva en winget. El resto no está en winget o ya está al día; muchas se actualizan solas al abrirlas.",
+        } + (found > 0 && !Actions.Enabled ? " Activa el modo de acciones para actualizarlas desde aquí." : "");
+    }
+
+    [RelayCommand]
+    private async Task UpdateAppAsync(ChromiumAppRow? row)
+    {
+        if (row?.Update is not { } update) return;
+        if (await Actions.RunAsync(WingetUpdates.Plan(row.Name, update), () => WingetUpdates.Launch(row.Name, update, Actions.Log)) is { } result)
+            ActionStatus = result.Ok
+                ? $"Se ha abierto winget para actualizar {row.Name}. Cuando termine, pulsa «Volver a analizar»."
+                : $"No se pudo abrir winget: {result.Errors.FirstOrDefault()}";
+    }
+
+    // ================================================================= ordenar la tabla
+
+    /// <summary>Columna por la que se ordena: name, age, disk, ram o autostart; vacío = el orden del análisis.</summary>
+    [ObservableProperty] private string _sortKey = "";
+    [ObservableProperty] private bool _sortDescending;
+
+    /// <summary>Flecha de cada cabecera (vacía si no se ordena por ella).</summary>
+    public string NameArrow => Arrow("name");
+    public string AgeArrow => Arrow("age");
+    public string DiskArrow => Arrow("disk");
+    public string RamArrow => Arrow("ram");
+    public string AutostartArrow => Arrow("autostart");
+
+    private string Arrow(string key) => SortKey != key ? "" : SortDescending ? "\uE70D" : "\uE70E";
+
+    /// <summary>
+    /// Pulsar una cabecera ordena por ella; pulsarla otra vez da la vuelta. Los números empiezan por lo más grande
+    /// (lo que más ocupa, lo más antiguo), que es lo que se suele buscar; el nombre, de la A a la Z.
+    /// </summary>
+    [RelayCommand]
+    private void SortBy(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return;
+        if (SortKey == key) SortDescending = !SortDescending;
+        else
+        {
+            SortKey = key;
+            SortDescending = key != "name";
+        }
+        foreach (var name in new[] { nameof(NameArrow), nameof(AgeArrow), nameof(DiskArrow), nameof(RamArrow), nameof(AutostartArrow) })
+            OnPropertyChanged(name);
+
+        var rows = Sorted(Apps).ToList();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var from = Apps.IndexOf(rows[i]);
+            if (from != i) Apps.Move(from, i);
+        }
+    }
+
+    private IEnumerable<ChromiumAppRow> Sorted(IEnumerable<ChromiumAppRow> rows)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        Func<ChromiumAppRow, IComparable> key = SortKey switch
+        {
+            "name" => r => r.Name,
+            "age" => r => r.App.AgeDays(today) ?? -1, // versión desconocida: al final
+            "disk" => r => r.App.SizeBytes,
+            "ram" => r => r.App.IsRunning ? r.App.PrivateBytes : 0UL,
+            "autostart" => r => r.Autostart,
+            _ => _ => 0,
+        };
+        if (SortKey.Length == 0) return rows;
+        var ordered = SortDescending ? rows.OrderByDescending(key) : rows.OrderBy(key);
+        return ordered.ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase);
     }
 }

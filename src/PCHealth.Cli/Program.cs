@@ -116,7 +116,8 @@ if (orphanVolumes.Count > 0)
 }
 
 Header("Diagnóstico");
-DiagnosticsCommand.PrintReport(await DiagnosticRunner.CreateDefault().RunAsync(ctx));
+DiagnosticsCommand.PrintReport((await DiagnosticRunner.CreateDefault().RunAsync(ctx))
+    .WithoutDismissed(PCHealth.Core.Actions.AppSettings.Load().DismissedFindings, out _));
 
 if (ctx.CollectionErrors.Count > 0)
 {

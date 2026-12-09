@@ -67,7 +67,7 @@ internal sealed class TrayNotifier : IDisposable
             path.AddArc(x + w - r, y + w - r, r, r, 0, 90);
             path.AddArc(x, y + w - r, r, r, 90, 90);
             path.CloseFigure();
-            using var fill = new SolidBrush(Color.FromArgb(0x2F, 0x6F, 0xEB));
+            using var fill = new SolidBrush(Color.FromArgb(0x0D, 0x6B, 0x73));
             g.FillPath(fill, path);
 
             var family = new InstalledFontCollection().Families

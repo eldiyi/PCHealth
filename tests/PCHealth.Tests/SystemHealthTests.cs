@@ -1,3 +1,4 @@
+using PCHealth.Core.Actions;
 using PCHealth.Core.Apps;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Diagnostics.Checks;
@@ -351,7 +352,8 @@ public class SystemHealthTests
         var history = new CrashHistory(
             [new BlueScreen(new DateTime(2026, 9, 21), 0x116, @"C:\WINDOWS\Minidump\a.dmp")],
             [new UnexpectedShutdown(new DateTime(2026, 11, 1), false)]);
-        var gpus = new[] { new GpuInfo("AMD Radeon RX 9060 XT", "32.0.32029.2010", null, new DateTime(2026, 11, 18)) };
+        // Controlador anterior al pantallazo: todavía no se ha actualizado.
+        var gpus = new[] { new GpuInfo("AMD Radeon RX 9060 XT", "32.0.32029.2010", null, new DateTime(2026, 8, 18)) };
 
         var f = CrashCheck.Evaluate(history, gpus).ToList();
 
@@ -362,5 +364,64 @@ public class SystemHealthTests
 
         var three = new CrashHistory(Enumerable.Range(0, 3).Select(i => new BlueScreen(new DateTime(2026, 10, 1 + i), 0x9F, null)).ToList(), []);
         Assert.Equal(Severity.Critical, CrashCheck.Evaluate(three, []).Single().Severity);
+    }
+
+    [Fact]
+    public void CrashCheck_GraphicsCrashBeforeCurrentDriver_IsOnlyInformation()
+    {
+        var history = new CrashHistory([new BlueScreen(new DateTime(2026, 9, 21, 18, 30, 0), 0x116, null)], []);
+        var gpus = new[] { new GpuInfo("AMD Radeon RX 9060 XT", "32.0.32029.2010", null, new DateTime(2026, 11, 18)) };
+
+        var f = CrashCheck.Evaluate(history, gpus).Single();
+
+        Assert.Equal(Severity.Info, f.Severity);
+        Assert.EndsWith("(controlador ya actualizado)", f.Title);
+        Assert.Contains("20 dic 2026", f.HowToFix); // 90 días después del pantallazo
+        Assert.DoesNotContain(f.Remedies!, r => r.Label == "Descargar el controlador");
+        Assert.Contains(f.Remedies!, r => r.Kind == RemedyKind.Dismiss && r.Target == "system.crashes.bluescreen@2026-09-21T18:30");
+
+        // Si además hay un pantallazo que no es de la gráfica, el controlador no lo explica todo.
+        var mixed = new CrashHistory([history.BlueScreens[0], new BlueScreen(new DateTime(2026, 9, 1), 0x9F, null)], []);
+        Assert.Equal(Severity.Warning, CrashCheck.Evaluate(mixed, gpus).Single().Severity);
+    }
+
+    [Fact]
+    public void DismissedFindings_AreRemovedAndTheScoreRecomputed()
+    {
+        var crash = new Finding("system.crashes.bluescreen", Severity.Warning, "Pantallazo", "x",
+            Remedies: [Remedy.Dismiss("system.crashes.bluescreen", new DateTime(2026, 9, 21))]);
+        var other = new Finding("system.settings.hags", Severity.Suggestion, "HAGS", "y");
+        CheckOutcome Outcome(string id, params Finding[] f) => new(id, id, DiagnosticCategory.Sistema, CheckStatus.HasFindings, f, null, TimeSpan.Zero);
+        var outcomes = new[] { Outcome("system.crashes", crash), Outcome("system.settings", other) };
+        var report = new DiagnosticReport(outcomes, HealthScore.Compute(outcomes), TimeSpan.Zero, DateTime.Now);
+
+        Assert.Same(report, report.WithoutDismissed(["otra@2026-01-01T00:00"], out var none));
+        Assert.Equal(0, none);
+
+        var filtered = report.WithoutDismissed([crash.Remedies![0].Target!], out var hidden);
+        Assert.Equal(1, hidden);
+        Assert.Equal(CheckStatus.Passed, filtered.Outcomes[0].Status);
+        Assert.Equal(100 - HealthScore.SuggestionPenalty, filtered.Score.Value);
+        Assert.Equal(report.Score.Value + HealthScore.WarningPenalty, filtered.Score.Value);
+
+        // Un pantallazo nuevo cambia la clave: el aviso vuelve a salir.
+        Assert.NotEqual(crash.Remedies[0].Target, Remedy.Dismiss("system.crashes.bluescreen", new DateTime(2026, 12, 1)).Target);
+    }
+
+    [Fact]
+    public void DismissedFindings_RoundTripInSettings()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"pchealth-ajustes-{Guid.NewGuid():N}.json");
+        try
+        {
+            new AppSettings { DismissedFindings = ["a@2026-09-21T18:30"] }.Save(file);
+            Assert.Equal(["a@2026-09-21T18:30"], AppSettings.Load(file).DismissedFindings);
+            File.WriteAllText(file, "{}");
+            Assert.Empty(AppSettings.Load(file).DismissedFindings); // ajustes antiguos sin la lista
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 }

@@ -1,28 +1,29 @@
-<!-- Tema claro: los mismos nombres en los dos diccionarios; se usan con DynamicResource. -->
+<!-- Tema claro (gris niebla y verde petróleo): los mismos nombres en los dos diccionarios; se usan con DynamicResource. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="BgBrush" Color="#F4F5F7"/> <!-- Fondo de la ventana -->
+    <SolidColorBrush x:Key="BgBrush" Color="#F1F4F3"/> <!-- Fondo de la ventana -->
     <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/> <!-- Tarjetas -->
-    <SolidColorBrush x:Key="LineBrush" Color="#E3E6EB"/> <!-- Bordes de tarjeta -->
-    <SolidColorBrush x:Key="SubtleLineBrush" Color="#EEF0F3"/> <!-- Separadores dentro de una tarjeta -->
-    <SolidColorBrush x:Key="TextBrush" Color="#1F2430"/> <!-- Texto -->
-    <SolidColorBrush x:Key="MutedBrush" Color="#6B7280"/> <!-- Texto secundario -->
-    <SolidColorBrush x:Key="AccentBrush" Color="#2F6FEB"/> <!-- Acento (enlaces, botón principal) -->
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8F0FE"/> <!-- Fondo de lo seleccionado -->
+    <SolidColorBrush x:Key="LineBrush" Color="#DCE2E0"/> <!-- Bordes de tarjeta -->
+    <SolidColorBrush x:Key="SubtleLineBrush" Color="#EAEEED"/> <!-- Separadores dentro de una tarjeta -->
+    <SolidColorBrush x:Key="TextBrush" Color="#18262E"/> <!-- Texto -->
+    <SolidColorBrush x:Key="MutedBrush" Color="#5A6970"/> <!-- Texto secundario -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#0D6B73"/> <!-- Acento (enlaces, botón principal) -->
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E0EFEE"/> <!-- Fondo de lo seleccionado -->
     <SolidColorBrush x:Key="HeaderBrush" Color="#FFFFFF"/> <!-- Barra superior -->
-    <SolidColorBrush x:Key="HeaderTextBrush" Color="#5F6672"/> <!-- Pestañas no seleccionadas -->
-    <SolidColorBrush x:Key="HoverBrush" Color="#EEF1F5"/> <!-- Fondo al pasar el ratón -->
-    <SolidColorBrush x:Key="TrackBrush" Color="#E9ECF1"/> <!-- Fondo de barras y anillos -->
-    <SolidColorBrush x:Key="WarnBgBrush" Color="#FFF6E0"/> <!-- Avisos: fondo -->
-    <SolidColorBrush x:Key="WarnLineBrush" Color="#F1D48A"/> <!-- Avisos: borde -->
-    <SolidColorBrush x:Key="WarnTextBrush" Color="#7A5600"/> <!-- Avisos: texto -->
-    <SolidColorBrush x:Key="TreemapBgBrush" Color="#7F8C9A"/> <!-- Fondo del mapa -->
-    <SolidColorBrush x:Key="SkeletonBrush" Color="#E9ECF1"/> <!-- Tarjetas de carga -->
+    <SolidColorBrush x:Key="HeaderTextBrush" Color="#5A6970"/> <!-- Pestañas no seleccionadas -->
+    <SolidColorBrush x:Key="HoverBrush" Color="#EBF0EF"/> <!-- Fondo al pasar el ratón -->
+    <SolidColorBrush x:Key="TrackBrush" Color="#E2E8E6"/> <!-- Fondo de barras y anillos -->
+    <SolidColorBrush x:Key="WarnBgBrush" Color="#FBF3E1"/> <!-- Avisos: fondo -->
+    <SolidColorBrush x:Key="WarnLineBrush" Color="#E9CF8F"/> <!-- Avisos: borde -->
+    <SolidColorBrush x:Key="WarnTextBrush" Color="#6B4E00"/> <!-- Avisos: texto -->
+    <SolidColorBrush x:Key="TreemapBgBrush" Color="#7C8A90"/> <!-- Fondo del mapa -->
+    <SolidColorBrush x:Key="SkeletonBrush" Color="#E6EBEA"/> <!-- Tarjetas de carga -->
     <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF"/> <!-- Cajas de texto y desplegables -->
-    <SolidColorBrush x:Key="HeaderSelectedBrush" Color="#1F2430"/> <!-- Pestaña seleccionada y logotipo -->
-    <SolidColorBrush x:Key="HeaderLineBrush" Color="#E3E6EB"/> <!-- Línea bajo la barra superior -->
-    <SolidColorBrush x:Key="AccentFillBrush" Color="#2F6FEB"/> <!-- Relleno del botón principal (texto blanco) -->
-    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#0A000000"/> <!-- Capa al pasar el ratón por un botón -->
-    <SolidColorBrush x:Key="PressedOverlayBrush" Color="#14000000"/> <!-- Capa al pulsar un botón -->
-    <SolidColorBrush x:Key="RowHoverBrush" Color="#F6F7F9"/> <!-- Fila de tabla bajo el ratón -->
+    <SolidColorBrush x:Key="HeaderSelectedBrush" Color="#18262E"/> <!-- Pestaña seleccionada y logotipo -->
+    <SolidColorBrush x:Key="HeaderLineBrush" Color="#DCE2E0"/> <!-- Línea bajo la barra superior -->
+    <SolidColorBrush x:Key="AccentFillBrush" Color="#0D6B73"/> <!-- Relleno del botón principal (texto blanco) -->
+    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#0A0D2A30"/> <!-- Capa al pasar el ratón por un botón -->
+    <SolidColorBrush x:Key="PressedOverlayBrush" Color="#160D2A30"/> <!-- Capa al pulsar un botón -->
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#F4F7F6"/> <!-- Fila de tabla bajo el ratón -->
+    <SolidColorBrush x:Key="GoodBrush" Color="#24835A"/> <!-- Estado correcto (texto e iconos) -->
 </ResourceDictionary>

@@ -2,6 +2,7 @@ using PCHealth.Core.History;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Diagnostics;
 using static PCHealth.Cli.ConsoleUi;
 
@@ -14,7 +15,8 @@ internal static class DiagnosticsCommand
     {
         var json = args.Any(a => a.Equals("--json", StringComparison.OrdinalIgnoreCase));
         var ctx = DiagnosticContext.Collect();
-        var report = await DiagnosticRunner.CreateDefault().RunAsync(ctx);
+        // Sin los avisos dados por solucionados en la app («Ya lo he solucionado»).
+        var report = (await DiagnosticRunner.CreateDefault().RunAsync(ctx)).WithoutDismissed(AppSettings.Load().DismissedFindings, out var hidden);
         // Cada diagnóstico es también la medición del día en el historial (la CLI no notifica).
         var history = HistoryService.RecordAndAnalyze(ctx, report, markNotified: false);
 
@@ -26,6 +28,7 @@ internal static class DiagnosticsCommand
 
         Header($"Diagnóstico · {ctx.Inventory.ComputerName}");
         PrintReport(report);
+        if (hidden > 0) Console.WriteLine($"\n  ({hidden} aviso(s) ocultos porque los diste por solucionados en la app)");
         HistoryCommand.PrintTrends(history);
         return 0;
     }

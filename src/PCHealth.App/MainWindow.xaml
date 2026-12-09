@@ -7,7 +7,7 @@
         xmlns:controls="clr-namespace:PCHealth.App.Controls"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="PCHealth" Width="1400" Height="900" MinWidth="1000" MinHeight="650"
+        Title="PCHealth" Icon="Assets/pchealth.ico" Width="1400" Height="900" MinWidth="1000" MinHeight="650"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
@@ -72,19 +72,25 @@
                                 <TextBlock Text="{Binding ExportStatus}" HorizontalAlignment="Right" Foreground="{DynamicResource MutedBrush}"
                                            FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" MaxWidth="460"/>
                             </StackPanel>
-                            <Grid DockPanel.Dock="Left" Width="96" Height="96" Margin="0,0,22,0">
-                                <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="8"/>
-                                <Ellipse Stroke="{Binding ScoreBrush}" StrokeThickness="8"
-                                         Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                            Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding Score}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{Binding ScoreBrush}"/>
-                                    <TextBlock Text="de 100" FontSize="11" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
-                                </StackPanel>
-                            </Grid>
+                            <!-- La nota en grande, con una barra fina debajo de la valoración: se lee de un vistazo y no compite con el resto. -->
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                                        Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource Metric}" VerticalAlignment="Center" MinWidth="104">
+                                    <Run Text="{Binding Score, Mode=OneWay}" FontSize="56" Foreground="{Binding ScoreBrush}"/><Run Text=" /100" FontSize="16" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}"/>
+                                </TextBlock>
+                                <Border Width="1" Background="{DynamicResource LineBrush}" Margin="20,6,24,6"/>
+                            </StackPanel>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="ESTADO DEL EQUIPO" Style="{StaticResource Caption}"/>
-                                <TextBlock Text="{Binding ScoreLabel}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding ScoreBrush}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Estado del equipo" Style="{StaticResource Caption}"/>
+                                    <Button Style="{StaticResource LinkButton}" Content="¿Cómo se calcula?" FontSize="12" Margin="10,0,0,4"
+                                            Command="{Binding DataContext.ExplainScoreCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding ScoreLabel}" Style="{StaticResource Metric}" FontSize="24" Foreground="{Binding ScoreBrush}"/>
+                                <controls:ScoreBar Value="{Binding Score}" Fill="{Binding ScoreBrush}" Track="{DynamicResource TrackBrush}"
+                                                   Width="280" HorizontalAlignment="Left" Margin="0,8,0,4"
+                                                   Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </DockPanel>
@@ -106,11 +112,10 @@
                                                        Foreground="{Binding Brush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                             <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
                                         </DockPanel>
-                                        <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="SemiBold" Margin="0,10,0,2"
+                                        <TextBlock Text="{Binding Value}" Style="{StaticResource Metric}" FontSize="22" Margin="0,12,0,2"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="12"
                                                    TextWrapping="Wrap" MinHeight="32"/>
-                                        <Border Height="3" CornerRadius="1.5" Background="{Binding Brush}" Margin="0,10,0,0"/>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -123,7 +128,7 @@
                             <DockPanel Margin="0,0,0,10">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                                             Visibility="{Binding Overview.HasSafeFixes, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding Overview.SafeFixGain}" Foreground="#2E9E5B" FontWeight="SemiBold"
+                                    <TextBlock Text="{Binding Overview.SafeFixGain}" Foreground="{DynamicResource GoodBrush}" FontWeight="SemiBold"
                                                VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <Button Style="{StaticResource PrimaryButton}" Padding="14,6" Command="{Binding Overview.RunSafeFixesCommand}"
                                             ToolTip="{Binding Overview.SafeFixDetail}">
@@ -152,7 +157,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </StackPanel.Style>
-                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Foreground="#2E9E5B" FontSize="16" Margin="0,0,10,0"/>
+                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource GoodBrush}" FontSize="16" Margin="0,0,10,0"/>
                                 <TextBlock Text="Nada urgente: el equipo está en buena forma." Foreground="{DynamicResource MutedBrush}"/>
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding Overview.Actions}">
@@ -201,7 +206,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Style="{StaticResource LinkButton}" Content="Ver el diagnóstico completo →" HorizontalAlignment="Left"
+                            <Button Style="{StaticResource LinkButton}" Content="Ver el diagnóstico completo" HorizontalAlignment="Left"
                                     Margin="0,8,0,0" Command="{Binding GoToDiagnosticsCommand}"/>
                         </StackPanel>
                     </Border>
@@ -216,7 +221,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Últimos 30 días" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Text="PUNTUACIÓN" Style="{StaticResource Caption}"/>
+                                <TextBlock Text="Puntuación" Style="{StaticResource Caption}"/>
                                 <Grid Height="80" Margin="0,4,0,0">
                                     <controls:LiveChart Values="{Binding ScoreHistory}" Maximum="100" Capacity="30"
                                                         Stroke="{DynamicResource AccentBrush}" GridBrush="{DynamicResource LineBrush}"/>
@@ -246,7 +251,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <DockPanel Margin="0,0,0,8" Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="&#xE9D2;" FontFamily="{StaticResource IconFont}" Foreground="#2E9E5B"
+                                    <TextBlock Text="&#xE9D2;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource GoodBrush}"
                                                FontSize="14" Margin="0,1,8,0" VerticalAlignment="Top"/>
                                     <TextBlock Text="{Binding ProgressText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 </DockPanel>
@@ -274,6 +279,7 @@
 
                 <!-- Puntuación y resumen -->
                 <Border Grid.Row="0" Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,12">
+                  <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
                                 Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
@@ -282,24 +288,84 @@
                                 <TextBlock Text="Volver a analizar"/>
                             </StackPanel>
                         </Button>
-                        <Grid DockPanel.Dock="Left" Width="96" Height="96" Margin="0,0,22,0">
-                            <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="8"/>
-                            <Ellipse Stroke="{Binding ScoreBrush}" StrokeThickness="8"
-                                     Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding Score}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center"
-                                           Foreground="{Binding ScoreBrush}"
-                                           Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
-                                <TextBlock Text="de 100" FontSize="11" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"
-                                           Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
-                            </StackPanel>
-                        </Grid>
+                        <!-- La nota en grande, con una barra fina debajo de la valoración: se lee de un vistazo y no compite con el resto. -->
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Style="{StaticResource Metric}" VerticalAlignment="Center" MinWidth="104">
+                                <Run Text="{Binding Score, Mode=OneWay}" FontSize="56" Foreground="{Binding ScoreBrush}"/><Run Text=" /100" FontSize="16" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}"/>
+                            </TextBlock>
+                            <Border Width="1" Background="{DynamicResource LineBrush}" Margin="20,6,24,6"/>
+                        </StackPanel>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="PUNTUACIÓN DEL EQUIPO" Style="{StaticResource Caption}"/>
-                            <TextBlock Text="{Binding ScoreLabel}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding ScoreBrush}"/>
+                            <TextBlock Text="Puntuación del equipo" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding ScoreLabel}" Style="{StaticResource Metric}" FontSize="24" Foreground="{Binding ScoreBrush}"/>
+                            <controls:ScoreBar Value="{Binding Score}" Fill="{Binding ScoreBrush}" Track="{DynamicResource TrackBrush}"
+                                               Width="280" HorizontalAlignment="Left" Margin="0,8,0,4"
+                                               Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                             <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
+                                        Visibility="{Binding HasHidden, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding HiddenText}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource FlatButton}" Padding="10,3" Margin="10,0,0,0" FontSize="12"
+                                        Content="Volver a mostrarlos" Command="{Binding RestoreHiddenCommand}"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                    Content="{Binding ScoreInfoToggleText}" Command="{Binding ToggleScoreInfoCommand}"
+                                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
                     </DockPanel>
+
+                    <!-- ¿Cómo se calcula la nota? A la izquierda, lo que resta en este equipo; a la derecha, las reglas. -->
+                    <Grid Margin="0,16,0,0" Visibility="{Binding ShowScoreInfo, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="32"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="3" BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,1,0,0" Margin="0,-8,0,0"/>
+
+                        <StackPanel Grid.Column="0" Margin="0,8,0,0">
+                            <TextBlock Text="Así sale tu nota" Style="{StaticResource SectionTitle}" FontSize="14" Margin="0,0,0,8"/>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock DockPanel.Dock="Right" Text="100" Style="{StaticResource Metric}" FontSize="14"/>
+                                <TextBlock Text="Se empieza con" Foreground="{DynamicResource MutedBrush}"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding ScoreLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ScoreLine}">
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Points}" Style="{StaticResource Metric}" FontSize="14"
+                                                       VerticalAlignment="Top"/>
+                                            <StackPanel>
+                                                <TextBlock>
+                                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="Medium"/><Run Text="  "/><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding CapNote}" FontSize="11" Foreground="{DynamicResource MutedBrush}"
+                                                           Visibility="{Binding HasCapNote, Converter={StaticResource BoolToVis}}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0" Margin="0,2,0,0">
+                                <TextBlock Text="{Binding ScoreTotalText}" FontWeight="Medium" TextWrapping="Wrap"/>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Margin="0,8,0,0">
+                            <TextBlock Text="Las reglas" Style="{StaticResource SectionTitle}" FontSize="14" Margin="0,0,0,8"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"
+                                       Text="Cada comprobación que encuentra algo resta puntos según su gravedad:"/>
+                            <TextBlock Text="{x:Static vm:DiagnosticsViewModel.Rules}" TextWrapping="Wrap" FontWeight="Medium" Margin="0,0,0,10"/>
+                            <TextBlock Text="{x:Static vm:DiagnosticsViewModel.CategoryCapRule}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"/>
+                            <TextBlock Text="{x:Static vm:DiagnosticsViewModel.ChromiumCapRule}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10"/>
+                            <TextBlock Text="Valoración" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{x:Static vm:DiagnosticsViewModel.LabelsRule}" TextWrapping="Wrap"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" FontSize="12"
+                                       Text="Lo que marcas con «Ya lo he solucionado» deja de restar. Las comprobaciones que no se han podido hacer no restan."/>
+                        </StackPanel>
+                    </Grid>
+                  </StackPanel>
                 </Border>
 
                 <!-- Comprobaciones omitidas por falta de permisos -->
@@ -438,25 +504,25 @@
                 <UniformGrid Grid.Row="0" Columns="4" Margin="-6,0,-6,12">
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="EQUIPO" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="Equipo" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding SystemText}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="PROCESADOR" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="Procesador" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding CpuText}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="MEMORIA" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="Memoria" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding MemoryText}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="GRÁFICOS" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="Gráficos" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding GpuText}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
@@ -572,16 +638,16 @@
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Grid>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="ESTADO DE SALUD" Style="{StaticResource Caption}" Margin="0"/>
-                                            <TextBlock Text="{Binding HealthLabel}" Foreground="{Binding HealthBrush}" FontSize="24" FontWeight="Bold"/>
+                                            <TextBlock Text="Estado de salud" Style="{StaticResource Caption}" Margin="0"/>
+                                            <TextBlock Text="{Binding HealthLabel}" Foreground="{Binding HealthBrush}" Style="{StaticResource Metric}" FontSize="24"/>
                                             <TextBlock Text="{Binding HealthPercent}" Foreground="{DynamicResource MutedBrush}" FontSize="13"/>
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>
                                 <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12">
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="TEMPERATURA" Style="{StaticResource Caption}" Margin="0"/>
-                                        <TextBlock Text="{Binding Temperature}" Foreground="{Binding TemperatureBrush}" FontSize="22" FontWeight="Bold"/>
+                                        <TextBlock Text="Temperatura" Style="{StaticResource Caption}" Margin="0"/>
+                                        <TextBlock Text="{Binding Temperature}" Foreground="{Binding TemperatureBrush}" Style="{StaticResource Metric}" FontSize="22"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -693,11 +759,11 @@
                                     </DataGrid.RowDetailsTemplate>
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="44"/>
-                                        <DataGridTextColumn Header="ATRIBUTO" Binding="{Binding Name}" Width="*"/>
-                                        <DataGridTextColumn Header="ACTUAL" Binding="{Binding Current}" Width="70"/>
-                                        <DataGridTextColumn Header="PEOR" Binding="{Binding Worst}" Width="60"/>
-                                        <DataGridTextColumn Header="UMBRAL" Binding="{Binding Threshold}" Width="70"/>
-                                        <DataGridTemplateColumn Header="VALOR BRUTO" Width="170">
+                                        <DataGridTextColumn Header="Atributo" Binding="{Binding Name}" Width="*"/>
+                                        <DataGridTextColumn Header="Actual" Binding="{Binding Current}" Width="70"/>
+                                        <DataGridTextColumn Header="Peor" Binding="{Binding Worst}" Width="60"/>
+                                        <DataGridTextColumn Header="Umbral" Binding="{Binding Threshold}" Width="70"/>
+                                        <DataGridTemplateColumn Header="Valor bruto" Width="170">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate DataType="{x:Type vm:AttributeRow}">
                                                     <TextBlock VerticalAlignment="Center">
@@ -808,7 +874,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,10,10" Padding="16,14">
                                 <StackPanel>
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" FontSize="22" FontWeight="SemiBold"
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" Style="{StaticResource Metric}" FontSize="22"
                                                    Foreground="{Binding Brush}"/>
                                         <StackPanel VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
@@ -841,12 +907,12 @@
                         <TextBlock DockPanel.Dock="Top" Text="Todos los sensores" Style="{StaticResource SectionTitle}"/>
                         <DataGrid ItemsSource="{Binding Rows}">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="COMPONENTE" Binding="{Binding Device}" Width="2*"/>
-                                <DataGridTextColumn Header="SENSOR" Binding="{Binding Name}" Width="2*"/>
-                                <DataGridTextColumn Header="TIPO" Binding="{Binding KindText}" Width="*"/>
-                                <DataGridTextColumn Header="AHORA" Binding="{Binding Value}" Width="*"/>
-                                <DataGridTextColumn Header="MÍNIMO (5 MIN)" Binding="{Binding Min}" Width="*"/>
-                                <DataGridTextColumn Header="MÁXIMO (5 MIN)" Binding="{Binding Max}" Width="*"/>
+                                <DataGridTextColumn Header="Componente" Binding="{Binding Device}" Width="2*"/>
+                                <DataGridTextColumn Header="Sensor" Binding="{Binding Name}" Width="2*"/>
+                                <DataGridTextColumn Header="Tipo" Binding="{Binding KindText}" Width="*"/>
+                                <DataGridTextColumn Header="Ahora" Binding="{Binding Value}" Width="*"/>
+                                <DataGridTextColumn Header="Mínimo (5 min)" Binding="{Binding Min}" Width="*"/>
+                                <DataGridTextColumn Header="Máximo (5 min)" Binding="{Binding Max}" Width="*"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
@@ -868,13 +934,22 @@
                 <!-- Cabecera -->
                 <Border Grid.Row="0" Style="{StaticResource Card}" Padding="20,14" Margin="0,0,0,12">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
-                                Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Volver a analizar"/>
-                            </StackPanel>
-                        </Button>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource FlatButton}" Margin="0,0,8,0" Command="{Binding CheckUpdatesCommand}"
+                                    ToolTip="Pregunta a winget, el gestor de paquetes de Windows, si hay versiones nuevas de estas aplicaciones. No instala nada.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE895;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Buscar actualizaciones"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource FlatButton}"
+                                    Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Volver a analizar"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                         <TextBlock DockPanel.Dock="Left" Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="30"
                                    Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
                         <StackPanel VerticalAlignment="Center">
@@ -890,29 +965,29 @@
                              Visibility="{Binding HasScan, Converter={StaticResource BoolToVis}}">
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="EN DISCO" Style="{StaticResource Caption}"/>
-                            <TextBlock Text="{Binding DiskText}" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="En disco" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding DiskText}" Style="{StaticResource Metric}" FontSize="24"/>
                             <TextBlock Text="{Binding DiskDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="MEMORIA AHORA" Style="{StaticResource Caption}"/>
-                            <TextBlock Text="{Binding RamText}" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Memoria ahora" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding RamText}" Style="{StaticResource Metric}" FontSize="24"/>
                             <TextBlock Text="{Binding RamDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="DESACTUALIZADAS" Style="{StaticResource Caption}"/>
-                            <TextBlock Text="{Binding OutdatedText}" FontSize="24" FontWeight="SemiBold" Foreground="{Binding OutdatedBrush}"/>
+                            <TextBlock Text="Desactualizadas" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding OutdatedText}" Style="{StaticResource Metric}" FontSize="24" Foreground="{Binding OutdatedBrush}"/>
                             <TextBlock Text="{Binding OutdatedDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">
                         <StackPanel>
-                            <TextBlock Text="ARRANQUE" Style="{StaticResource Caption}"/>
-                            <TextBlock Text="{Binding AutostartText}" FontSize="24" FontWeight="SemiBold"/>
+                            <TextBlock Text="Arranque" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding AutostartText}" Style="{StaticResource Metric}" FontSize="24"/>
                             <TextBlock Text="{Binding AutostartDetail}" Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
@@ -948,11 +1023,29 @@
                                         <ColumnDefinition Width="Auto" SharedSizeGroup="Auto"/>
                                         <ColumnDefinition Width="Auto" SharedSizeGroup="Actions"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="APLICACIÓN" Style="{StaticResource Caption}"/>
-                                    <TextBlock Grid.Column="1" Text="MOTOR" Style="{StaticResource Caption}" MinWidth="150" Margin="12,0"/>
-                                    <TextBlock Grid.Column="2" Text="EN DISCO" Style="{StaticResource Caption}" MinWidth="80" Margin="12,0" TextAlignment="Right"/>
-                                    <TextBlock Grid.Column="3" Text="RAM AHORA" Style="{StaticResource Caption}" MinWidth="90" Margin="12,0" TextAlignment="Right"/>
-                                    <TextBlock Grid.Column="4" Text="ARRANQUE" Style="{StaticResource Caption}" MinWidth="80" Margin="12,0" TextAlignment="Center"/>
+                                    <Button Grid.Column="0" Style="{StaticResource SortHeader}" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="name" ToolTip="Ordenar por esta columna" AutomationProperties.Name="Ordenar por Aplicación">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="Aplicación"/><TextBlock Text="{Binding NameArrow}" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="5,1,0,0"/></StackPanel>
+                                    </Button>
+                                    <Grid Grid.Column="1" MinWidth="150" Margin="12,0">
+                                        <Button Style="{StaticResource SortHeader}" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="age" ToolTip="Ordenar por esta columna" AutomationProperties.Name="Ordenar por Motor">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="Motor"/><TextBlock Text="{Binding AgeArrow}" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="5,1,0,0"/></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <Grid Grid.Column="2" MinWidth="80" Margin="12,0">
+                                        <Button Style="{StaticResource SortHeader}" HorizontalAlignment="Right" Command="{Binding SortByCommand}" CommandParameter="disk" ToolTip="Ordenar por esta columna" AutomationProperties.Name="Ordenar por En disco">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding DiskArrow}" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,1,5,0"/><TextBlock Text="En disco"/></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <Grid Grid.Column="3" MinWidth="90" Margin="12,0">
+                                        <Button Style="{StaticResource SortHeader}" HorizontalAlignment="Right" Command="{Binding SortByCommand}" CommandParameter="ram" ToolTip="Ordenar por esta columna" AutomationProperties.Name="Ordenar por RAM ahora">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding RamArrow}" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,1,5,0"/><TextBlock Text="RAM ahora"/></StackPanel>
+                                        </Button>
+                                    </Grid>
+                                    <Grid Grid.Column="4" MinWidth="80" Margin="12,0">
+                                        <Button Style="{StaticResource SortHeader}" HorizontalAlignment="Center" Command="{Binding SortByCommand}" CommandParameter="autostart" ToolTip="Ordenar por esta columna" AutomationProperties.Name="Ordenar por Arranque">
+                                            <StackPanel Orientation="Horizontal"><TextBlock Text="Arranque"/><TextBlock Text="{Binding AutostartArrow}" FontFamily="{StaticResource IconFont}" FontSize="9" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="5,1,0,0"/></StackPanel>
+                                        </Button>
+                                    </Grid>
                                     <TextBlock Grid.Column="5" MinWidth="36"/>
                                 </Grid>
                                 <TextBlock Text="{Binding ActionStatus}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="16,6,16,8">
@@ -984,6 +1077,8 @@
                                                     <StackPanel Grid.Column="1" Margin="16,0,0,0" ToolTip="{Binding FoldersTooltip}">
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14"/>
                                                         <TextBlock Text="{Binding EngineText}" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+                                                        <TextBlock Text="{Binding UpdateText}" Foreground="{DynamicResource AccentBrush}" FontSize="12" FontWeight="Medium" Margin="0,2,0,0"
+                                                                   Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"/>
                                                         <TextBlock FontSize="12" Margin="0,2,0,0"
                                                                    Visibility="{Binding HasAlternative, Converter={StaticResource BoolToVis}}">
                                                             <Run Text="Tiene versión web:" Foreground="{DynamicResource MutedBrush}"/>
@@ -1017,6 +1112,11 @@
                                                     <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Center">
                                                         <StackPanel Orientation="Horizontal"
                                                                     Visibility="{Binding DataContext.Actions.Enabled, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
+                                                            <Button Style="{StaticResource PrimaryButton}" Padding="10,4" Margin="0,0,6,0" Content="Actualizar"
+                                                                    ToolTip="{Binding UpdateText}"
+                                                                    Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                                                    Command="{Binding DataContext.UpdateAppCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    CommandParameter="{Binding}"/>
                                                             <Button Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,6,0"
                                                                     Content="{Binding AutostartActionText}"
                                                                     Visibility="{Binding CanToggleAutostart, Converter={StaticResource BoolToVis}}"
@@ -1130,7 +1230,7 @@
                                             <Grid Width="70" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
                                                 <Border Background="{DynamicResource TrackBrush}" CornerRadius="2"/>
                                                 <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100"
-                                                             Background="Transparent" BorderThickness="0" Foreground="#5B8DEF"/>
+                                                             Background="Transparent" BorderThickness="0" Foreground="{DynamicResource AccentBrush}"/>
                                             </Grid>
                                             <TextBlock Text="{Binding SizeText}" Width="72" TextAlignment="Right" Margin="0,0,6,0"/>
                                             <TextBlock Text="{Binding PercentText}" Width="52" TextAlignment="Right"
@@ -1413,6 +1513,158 @@
                     <TextBlock Text="{Binding HoverText}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
                 </DockPanel>
+            </Grid>
+        </TabItem>
+        <!-- ============================ ACTUALIZACIONES ============================ -->
+        <TabItem Tag="&#xE777;" Header="Actualizaciones" DataContext="{Binding Updates}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Cabecera -->
+                <Border Grid.Row="0" Style="{StaticResource Card}" Padding="20,14" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" VerticalAlignment="Center"
+                                Command="{Binding CheckCommand}"
+                                ToolTip="Pregunta a winget, el gestor de paquetes de Windows, qué programas tienen una versión nueva. No instala nada.">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Buscar actualizaciones"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock DockPanel.Dock="Left" Text="&#xE777;" FontFamily="{StaticResource IconFont}" FontSize="30"
+                                   Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="20" FontWeight="SemiBold" Text="Programas con versión nueva"/>
+                            <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Las versiones nuevas corrigen fallos de seguridad. PCHealth pregunta a winget por todos los programas del equipo que conoce y te deja actualizarlos de una vez."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <!-- Cifras -->
+                <UniformGrid Grid.Row="1" Columns="2" Margin="-6,0,-6,12"
+                             Visibility="{Binding HasChecked, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="Por actualizar" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding CountText}" Style="{StaticResource Metric}" FontSize="24"/>
+                            <TextBlock Text="{Binding CountDetail}" Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Text="Última búsqueda" Style="{StaticResource Caption}"/>
+                            <TextBlock Text="{Binding CheckedText}" Style="{StaticResource Metric}" FontSize="24"/>
+                            <TextBlock Text="{Binding CheckedDetail}" Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- Lista -->
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="20,14,20,10" LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    Command="{Binding UpdateSelectedCommand}" Content="{Binding UpdateSelectedText}"
+                                    Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedBrush}"/>
+                        </DockPanel>
+                        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="20,0,20,8"
+                                     Visibility="{Binding IsChecking, Converter={StaticResource BoolToVis}}"/>
+
+                        <!-- Cabecera de columnas -->
+                        <Grid DockPanel.Dock="Top" Margin="20,0,20,0" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="32"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="110"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox IsChecked="{Binding AllSelected}" IsThreeState="False" VerticalAlignment="Center"
+                                      ToolTip="Marcar o desmarcar todos"/>
+                            <TextBlock Grid.Column="1" Text="Programa" Style="{StaticResource Caption}"/>
+                            <TextBlock Grid.Column="2" Text="Tienes" Style="{StaticResource Caption}"/>
+                            <TextBlock Grid.Column="3" Text="Nueva" Style="{StaticResource Caption}"/>
+                        </Grid>
+                        <Border DockPanel.Dock="Top" Height="1" Margin="0,8,0,0" Background="{DynamicResource LineBrush}"
+                                Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}"/>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource SubtleLineBrush}" BorderThickness="0,0,0,1" Padding="20,9">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="32"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="110"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center"
+                                                          AutomationProperties.Name="{Binding Name}"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Id}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding Installed}" Style="{StaticResource Metric}" FontSize="13"
+                                                           VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Available}" Style="{StaticResource Metric}" FontSize="13"
+                                                           VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <Button Grid.Column="4" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                        Command="{Binding ToggleNotesCommand}"
+                                                        ToolTip="Resumen de los cambios de la versión nueva, según su ficha de winget">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding NotesToggleText}"/>
+                                                        <TextBlock Text="{Binding ChevronGlyph}" FontFamily="{StaticResource IconFont}" FontSize="10"
+                                                                   Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button Grid.Column="5" Style="{StaticResource FlatButton}" Content="Actualizar" HorizontalAlignment="Right"
+                                                        Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding DataContext.Actions.Enabled, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}"/>
+
+                                                <!-- Novedades de la versión nueva -->
+                                                <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Margin="0,10,0,4" Padding="14,10"
+                                                        CornerRadius="8" Background="{DynamicResource BgBrush}"
+                                                        Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding NotesHeader}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                                        <ProgressBar IsIndeterminate="True" Height="2" Margin="0,0,0,6"
+                                                                     Visibility="{Binding NotesLoading, Converter={StaticResource BoolToVis}}"/>
+                                                        <TextBlock Text="{Binding NotesText}" TextWrapping="Wrap" LineHeight="20" MaxWidth="900" HorizontalAlignment="Left"/>
+                                                        <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                                Command="{Binding OpenNotesCommand}" ToolTip="{Binding NotesUrl}"
+                                                                Visibility="{Binding HasNotesUrl, Converter={StaticResource BoolToVis}}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="Ver todas las novedades en la web"/>
+                                                                <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
             </Grid>
         </TabItem>
     </TabControl>

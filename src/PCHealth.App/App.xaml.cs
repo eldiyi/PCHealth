@@ -18,6 +18,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Relanzada como administrador solo para crear un punto de restauración: sin ventana, y el resultado en el código de salida.
+        if (e.Args is [PCHealth.Core.Actions.RestorePoints.ElevatedArgument, var description, ..])
+        {
+            Shutdown((int)PCHealth.Core.Actions.RestorePoints.CreateAsAdmin(description, DateTime.Now).Outcome);
+            return;
+        }
+
         string? Arg(string name)
         {
             var i = Array.FindIndex(e.Args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -48,6 +55,14 @@ public partial class App : Application
         if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
         if (tab is "sensores" && window.DataContext is ViewModels.MainViewModel svm)
             await svm.Sensors.WarmUpAsync(int.TryParse(Arg("--segundos"), out var secs) ? secs : 15);
+        if (tab is "actualizaciones" && window.DataContext is ViewModels.MainViewModel uvm)
+            while (!uvm.Updates.HasChecked && uvm.Updates.IsChecking) await Task.Delay(250);
+        if (tab is "actualizaciones" && Arg("--desplegar") is { } names && window.DataContext is ViewModels.MainViewModel dvm)
+        {
+            // Para las capturas: abre las novedades de los programas indicados (por id, separados por comas).
+            var rows = dvm.Updates.Items.Where(r => names.Split(',').Contains(r.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+            await Task.WhenAll(rows.Select(r => r.ToggleNotesCommand.ExecuteAsync(null)));
+        }
         if (Arg("--informe") is { } report && window.DataContext is ViewModels.MainViewModel vm)
             vm.Overview.ExportTo(report);
         if (capture is not null)

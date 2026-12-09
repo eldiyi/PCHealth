@@ -55,11 +55,20 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
             var codes = string.Join(", ", blue.GroupBy(b => b.Code).Select(g =>
                 g.Count() > 1 ? $"{g.First().Stop.Name} ×{g.Count()}" : g.First().Stop.Name));
 
+            var last = blue.Max(b => b.Time);
+            var gpu = gpus.FirstOrDefault(g => !g.Name.Contains("Basic", StringComparison.OrdinalIgnoreCase));
+            // Todos los pantallazos son de la gráfica y el controlador instalado es posterior al último:
+            // ya se ha hecho lo que se recomienda, así que se queda en información hasta ver si se repite.
+            var driverUpdated = blue.All(b => b.Stop.IsGraphics) && gpu?.DriverDate is { } newer && newer.Date > last.Date;
+
             var fix = top.Advice;
-            if (top.IsGraphics && gpus.FirstOrDefault(g => !g.Name.Contains("Basic", StringComparison.OrdinalIgnoreCase)) is { } gpu)
+            if (top.IsGraphics && gpu is not null)
                 fix += $" Ahora tienes el controlador {gpu.DriverVersion}" + (gpu.DriverDate is { } dd ? $" del {Date(dd)}." : ".");
+            if (driverUpdated)
+                fix = $"Ya tienes un controlador posterior al último pantallazo ({gpu!.DriverVersion}, del {Date(gpu.DriverDate!.Value)}). " +
+                      $"Si no vuelve a pasar, este aviso desaparecerá solo el {Date(last + Window)}.";
             var remedies = new List<Remedy>();
-            if (top.IsGraphics && gpus.Select(g => Remedy.GpuDriverPage(g.Name)).OfType<Remedy>().FirstOrDefault() is { } driver)
+            if (top.IsGraphics && !driverUpdated && gpus.Select(g => Remedy.GpuDriverPage(g.Name)).OfType<Remedy>().FirstOrDefault() is { } driver)
                 remedies.Add(driver);
             if (blue.FirstOrDefault(b => b.DumpPath is not null)?.DumpPath is { } dump)
             {
@@ -67,12 +76,15 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 remedies.Add(Remedy.Folder(dump, "Ver el minivolcado"));
             }
             remedies.Add(Remedy.ReliabilityMonitor);
+            remedies.Add(Remedy.Dismiss("system.crashes.bluescreen", last));
 
             yield return new Finding(
-                "system.crashes.bluescreen", blue.Count >= 3 ? Severity.Critical : Severity.Warning,
-                blue.Count == 1
+                "system.crashes.bluescreen",
+                driverUpdated ? Severity.Info : blue.Count >= 3 ? Severity.Critical : Severity.Warning,
+                (blue.Count == 1
                     ? $"Pantallazo azul el {Date(blue[0].Time)}: {top.Name}"
-                    : $"{blue.Count} pantallazos azules en los últimos 3 meses",
+                    : $"{blue.Count} pantallazos azules en los últimos 3 meses")
+                + (driverUpdated ? " (controlador ya actualizado)" : ""),
                 $"{top.Cause} " + (blue.Count > 1 ? $"Códigos: {codes}. " : "") +
                 "Un pantallazo azul cierra todo sin guardar y, si se repite, la causa suele ir a más.",
                 fix,
@@ -93,7 +105,7 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 "Si se apaga o se cuelga solo: quita cualquier overclock (también XMP/EXPO para probar), vigila las temperaturas " +
                 "y revisa la fuente de alimentación y sus cables.",
                 string.Join(" · ", shutdowns.Take(5).Select(s => Date(s.Time))),
-                Remedies: [Remedy.ReliabilityMonitor]);
+                Remedies: [Remedy.ReliabilityMonitor, Remedy.Dismiss("system.crashes.shutdown", shutdowns.Max(s => s.Time))]);
         }
     }
 }
@@ -130,13 +142,14 @@ public sealed class WheaCheck(Func<CancellationToken, IReadOnlyList<WheaSummary>
                     $"Error de hardware no corregido: {s.Component}",
                     why + $"Ha habido {s.Fatal} error(es) que el hardware no pudo corregir, el último el {Date(s.Last)}. " +
                     "Suelen acabar en pantallazo azul o reinicio.",
-                    fix, $"{s.Component}: {s.Fatal} graves, {s.Corrected} corregidos", Remedies: [Remedy.ReliabilityMonitor]);
+                    fix, $"{s.Component}: {s.Fatal} graves, {s.Corrected} corregidos",
+                    Remedies: [Remedy.ReliabilityMonitor, Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]);
             else if (s.Corrected > 0)
                 yield return new Finding("system.whea.corrected", s.Corrected >= 10 ? Severity.Warning : Severity.Suggestion,
                     $"{s.Component}: {s.Corrected} errores de hardware corregidos",
                     why + "Los corregidos no cuelgan el equipo, pero indican inestabilidad (overclock, temperatura, voltaje) " +
                     $"o un componente que empieza a fallar. El último fue el {Date(s.Last)}.",
-                    fix);
+                    fix, Remedies: [Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]);
         }
     }
 }

@@ -10,6 +10,12 @@ public sealed record PlannedItem(string Path, long Bytes, string? Note = null);
 public sealed record ActionPlan(string Title, string Description, string Undo, string ConfirmText, IReadOnlyList<PlannedItem> Items)
 {
     public long TotalBytes => Items.Sum(i => i.Bytes);
+
+    /// <summary>
+    /// Instala o desinstala programas: se ofrece crear antes un punto de restauración. Lo que se deshace con un clic
+    /// (inicio, plan de energía) o borra archivos (que un punto de restauración no recupera) no lo marca.
+    /// </summary>
+    public bool ChangesSystem { get; init; }
 }
 
 /// <summary>Cómo ha ido una acción.</summary>

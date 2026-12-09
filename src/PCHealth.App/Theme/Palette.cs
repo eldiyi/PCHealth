@@ -8,10 +8,13 @@ namespace PCHealth.App.Theme;
 /// <summary>Colores compartidos por toda la interfaz. Todos los pinceles se congelan (Freeze) para rendimiento.</summary>
 public static class Palette
 {
-    public static readonly Color Good = Color.FromRgb(0x2E, 0x9E, 0x5B);
-    public static readonly Color Caution = Color.FromRgb(0xE0, 0xA1, 0x00);
-    public static readonly Color Bad = Color.FromRgb(0xD6, 0x45, 0x45);
-    public static readonly Color Unknown = Color.FromRgb(0x8A, 0x8F, 0x98);
+    public static readonly Color Good = Color.FromRgb(0x2A, 0x8A, 0x5E);
+    public static readonly Color Caution = Color.FromRgb(0xC7, 0x8C, 0x0C);
+    public static readonly Color Bad = Color.FromRgb(0xC4, 0x47, 0x3F);
+    public static readonly Color Unknown = Color.FromRgb(0x87, 0x93, 0x9A);
+
+    /// <summary>Verde petróleo de la marca, en un tono que se lee en los dos temas (sugerencias, uso normal).</summary>
+    public static readonly Color Accent = Color.FromRgb(0x16, 0x80, 0x8A);
 
     /// <summary>Colores para las extensiones más pesadas en el treemap (paleta Tableau 10 ampliada).</summary>
     public static readonly Color[] Extensions =
@@ -49,7 +52,7 @@ public static class Palette
     {
         Severity.Critical => Bad,
         Severity.Warning => Caution,
-        Severity.Suggestion => Color.FromRgb(0x2F, 0x6F, 0xEB),
+        Severity.Suggestion => Accent,
         _ => Unknown,
     };
 
@@ -57,6 +60,6 @@ public static class Palette
     {
         >= 90 => Bad,
         >= 75 => Caution,
-        _ => Color.FromRgb(0x2F, 0x6F, 0xEB),
+        _ => Accent,
     };
 }

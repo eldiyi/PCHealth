@@ -52,7 +52,7 @@ public sealed partial class ActionsService : ObservableObject
     {
         if (!Enabled) return null;
         var confirmed = ConfirmOverride?.Invoke(plan)
-                        ?? new ConfirmActionWindow(plan) { Owner = Application.Current?.MainWindow }.ShowDialog() == true;
+                        ?? new ConfirmActionWindow(plan, Log) { Owner = Application.Current?.MainWindow }.ShowDialog() == true;
         if (!confirmed) return null;
         try
         {
@@ -110,6 +110,9 @@ public sealed partial class ActionsService : ObservableObject
                 case RemedyKind.ShowTab when remedy.Target is { } tab:
                     NavigateRequested?.Invoke(this, tab);
                     return;
+                case RemedyKind.Dismiss when remedy.Target is { } key:
+                    SaveDismissed(AppSettings.Load().DismissedFindings.Append(key).Distinct().ToList());
+                    return;
             }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -149,6 +152,27 @@ public sealed partial class ActionsService : ObservableObject
         if (picker.ShowDialog() != true || picker.Chosen is not { Count: > 0 } chosen) return;
         Report(await RunAsync(StartupManager.PlanDisable(chosen), () => StartupManager.Disable(chosen, Log)),
             "Programas al iniciar sesión", "Desactivados");
+    }
+
+    /// <summary>Cambian los avisos dados por solucionados: hay que volver a filtrar el informe (sin analizar de nuevo).</summary>
+    public event EventHandler? DismissedChanged;
+
+    /// <summary>«Volver a mostrarlos»: deshace todos los «Ya lo he solucionado».</summary>
+    public void RestoreDismissed() => SaveDismissed([]);
+
+    /// <summary>Guarda la lista (quitando las claves que ya no corresponden a ningún aviso, si se indica cuáles valen).</summary>
+    public void SaveDismissed(IReadOnlyList<string> keys)
+    {
+        try
+        {
+            (AppSettings.Load() with { DismissedFindings = keys }).Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"No se ha podido guardar: {ex.Message}", "PCHealth");
+            return;
+        }
+        DismissedChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Para cambiar algo hace falta el modo de acciones: si está apagado, se ofrece activarlo.</summary>

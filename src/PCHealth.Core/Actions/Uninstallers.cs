@@ -67,7 +67,7 @@ public static class Uninstallers
         "Se abrirá el desinstalador del propio programa; tú decides en él si sigues adelante.",
         "Para recuperarlo habrá que volver a instalarlo.",
         "Abrir el desinstalador",
-        [new PlannedItem(program.UninstallCommand, 0, program.Publisher)]);
+        [new PlannedItem(program.UninstallCommand, 0, program.Publisher)]) { ChangesSystem = true };
 
     public static ActionResult Launch(InstalledProgram program, ActionLog log)
     {
