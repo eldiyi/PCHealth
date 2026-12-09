@@ -8,6 +8,7 @@ using PCHealth.Cli;
 using static PCHealth.Cli.ConsoleUi;
 
 Console.OutputEncoding = Encoding.UTF8;
+SpanishCulture.Apply();
 
 // Comandos:  pchealth [salud]                      → inventario + SMART + diagnóstico (por defecto)
 //            pchealth diagnostico [--json]         → solo el diagnóstico
