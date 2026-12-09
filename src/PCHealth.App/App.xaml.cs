@@ -17,6 +17,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        PCHealth.Core.Formatting.SpanishCulture.Apply();
 
         // Relanzada como administrador solo para crear un punto de restauración: sin ventana, y el resultado en el código de salida.
         if (e.Args is [PCHealth.Core.Actions.RestorePoints.ElevatedArgument, var description, ..])

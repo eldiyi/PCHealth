@@ -143,6 +143,10 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 
 ## Historial de cambios
 
+### En curso
+- Números y fechas siempre en formato español («23,0 GB») aunque Windows esté en otro idioma.
+- Pruebas estables en GitHub Actions (servidor en inglés y más lento).
+
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.
 - **Punto de restauración** antes de desinstalar o actualizar.
