@@ -1217,7 +1217,9 @@
                                 <!-- Sin virtualización: cada carpeta lista como mucho 500 hijos, y así
                                      se puede seleccionar y desplazar hasta un elemento desde el mapa. -->
                                 <TreeView.ItemContainerStyle>
-                                    <Style TargetType="TreeViewItem">
+                                    <!-- BasedOn: sin él se usa el estilo clásico de Windows (texto negro y selección azul),
+                                         que no se lee en el tema oscuro. -->
+                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                                         <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
                                         <EventSetter Event="Selected" Handler="TreeItem_Selected"/>
