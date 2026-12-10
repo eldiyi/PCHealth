@@ -55,6 +55,14 @@ public sealed record SensorAccess(bool IsAdmin, bool PawnIoInstalled, string? Pa
 
     public bool FullAccess => IsAdmin && PawnIoInstalled;
 
+    /// <summary>Qué aviso toca enseñar; sirve para recordar que se cerró ese y no otro. Null si no hace falta ninguno.</summary>
+    public string? NoticeKey => (IsAdmin, PawnIoInstalled) switch
+    {
+        (true, true) => null,
+        (false, true) => "sin-administrador",
+        (_, false) => "sin-pawnio",
+    };
+
     public string Explanation => (IsAdmin, PawnIoInstalled) switch
     {
         (true, true) => $"Lectura completa con el controlador PawnIO {PawnIoVersion}.",

@@ -15,7 +15,10 @@ using PCHealth.Core.Reporting;
 namespace PCHealth.App.ViewModels;
 
 /// <summary>Una tarjeta de estado del panel general, ya con su color e icono.</summary>
-public sealed record StatusCardRow(string Icon, string Title, string Value, string Detail, string LevelText, Brush Brush);
+public sealed record StatusCardRow(string Icon, string Title, string Value, string Detail, string LevelText, Brush Brush, string? LinkText = null)
+{
+    public bool HasLink => LinkText is not null;
+}
 
 /// <summary>Una de «las 3 cosas que deberías hacer».</summary>
 public sealed record ActionRow(int Number, string Title, string HowToFix, string? Gain, Brush Brush, IReadOnlyList<Remedy> Remedies)
@@ -118,7 +121,7 @@ public sealed partial class OverviewViewModel : ObservableObject
         Cards.Clear();
         foreach (var c in overview.Cards)
             Cards.Add(new StatusCardRow(IconOf(c.Key), c.Title, c.Value, c.Detail, Overview.LevelText(c.Level),
-                Palette.Brush(Palette.ForLevel(c.Level))));
+                Palette.Brush(Palette.ForLevel(c.Level)), c.Key == "memory" ? "Ver qué la consume" : null));
 
         Actions.Clear();
         var n = 1;

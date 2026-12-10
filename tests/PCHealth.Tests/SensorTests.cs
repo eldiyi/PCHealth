@@ -173,4 +173,14 @@ public class SensorTests
         Assert.Contains("administrador", new SensorAccess(false, true, "2.0").Explanation);
         Assert.True(new SensorAccess(true, true, "2.0").FullAccess);
     }
+
+    [Fact]
+    public void Access_NoticeKeyChangesWithTheSituation()
+    {
+        // Cerrar el aviso de «falta PawnIO» no debe ocultar el de «falta administrador» cuando se instala.
+        Assert.Equal("sin-pawnio", new SensorAccess(false, false, null).NoticeKey);
+        Assert.Equal("sin-pawnio", new SensorAccess(true, false, null).NoticeKey);
+        Assert.Equal("sin-administrador", new SensorAccess(false, true, "2.0").NoticeKey);
+        Assert.Null(new SensorAccess(true, true, "2.0").NoticeKey);
+    }
 }

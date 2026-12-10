@@ -58,8 +58,34 @@ public static class Uninstallers
                 Normalize(exe).StartsWith(root, StringComparison.OrdinalIgnoreCase));
             if (byCommand is not null) return byCommand;
         }
+        // La tabla de winget recorta los nombres largos con «…»: «Microsoft Visual C++ 2015-2022 Redistribu…».
+        if (appName.EndsWith('…') && appName.TrimEnd('…').Trim() is { Length: >= 3 } prefix)
+            return programs.Where(p => p.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).MinBy(p => p.Name.Length);
         return programs.FirstOrDefault(p => p.Name.Equals(appName, StringComparison.OrdinalIgnoreCase))
                ?? programs.FirstOrDefault(p => p.Name.StartsWith(appName + " ", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Si el programa sigue en «Aplicaciones instaladas» (misma entrada: nombre y desinstalador).</summary>
+    public static bool IsStillInstalled(IReadOnlyList<InstalledProgram> programs, InstalledProgram program) =>
+        programs.Any(p => p.Name.Equals(program.Name, StringComparison.OrdinalIgnoreCase) &&
+                          p.UninstallCommand.Equals(program.UninstallCommand, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Espera a que el desinstalador termine de quitar el programa. No se espera al proceso del desinstalador porque
+    /// muchos se copian a una carpeta temporal y siguen desde ahí; se mira «Aplicaciones instaladas» cada pocos segundos.
+    /// Devuelve true si se ha quitado; false si se agota el tiempo (cancelado o aún en marcha).
+    /// </summary>
+    public static async Task<bool> WaitUntilGoneAsync(InstalledProgram program, TimeSpan timeout, CancellationToken cancel = default,
+        Func<IReadOnlyList<InstalledProgram>>? read = null, TimeSpan? every = null)
+    {
+        read ??= ReadAll;
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(every ?? TimeSpan.FromSeconds(3), cancel);
+            if (!IsStillInstalled(await Task.Run(read, cancel), program)) return true;
+        }
+        return false;
     }
 
     public static ActionPlan Plan(InstalledProgram program) => new(

@@ -73,6 +73,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private int _selectedTab;
 
+    /// <summary>Desde la tarjeta Memoria del Resumen: qué aplicaciones la están gastando.</summary>
+    [RelayCommand]
+    private void ShowMemoryUsage()
+    {
+        Sensors.SubTab = 0;
+        SelectedTab = SensorsTab;
+    }
+
     /// <summary>Versión nueva publicada en GitHub, si la hay (se mira una vez al abrir).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateText))]

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using PCHealth.App.Theme;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Models;
+using PCHealth.Core.Processes;
 using PCHealth.Core.Sensors;
 
 namespace PCHealth.App.ViewModels;
@@ -50,6 +51,30 @@ public sealed partial class SensorRow(string id, string device, string name, Sen
 
 public sealed record AlertRow(string Title, string Detail, Brush Brush);
 
+/// <summary>Una aplicación en «Qué consume ahora»; se actualiza en su sitio para no perder la fila ni el orden elegido.</summary>
+public sealed partial class ProcessRow(string key) : ObservableObject
+{
+    public string Key { get; } = key;
+
+    [ObservableProperty] private string _name = "";
+    [ObservableProperty] private string? _note;
+    [ObservableProperty] private string? _path;
+    [ObservableProperty] private int _count;
+    [ObservableProperty] private ulong _memoryBytes;
+    [ObservableProperty] private double _cpuPercent;
+    [ObservableProperty] private string _memoryText = "";
+    [ObservableProperty] private string _cpuText = "";
+    [ObservableProperty] private string _countText = "";
+    [ObservableProperty] private double _memoryShare;
+
+    public bool HasNote => Note is not null;
+    partial void OnNoteChanged(string? value) => OnPropertyChanged(nameof(HasNote));
+
+    /// <summary>Lo que sale al pasar el ratón: la explicación (si la hay) y la ruta del ejecutable.</summary>
+    public string ToolTipText => string.Join("\n", new[] { Note, Path }.OfType<string>()) is { Length: > 0 } t ? t : Name;
+    partial void OnPathChanged(string? value) => OnPropertyChanged(nameof(ToolTipText));
+}
+
 /// <summary>
 /// Pestaña Sensores: lee una vez por segundo mientras la aplicación está abierta (desde que se
 /// visita la pestaña por primera vez) y guarda los últimos 5 minutos para las gráficas.
@@ -65,6 +90,88 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     public SensorsViewModel()
     {
         _timer.Tick += async (_, _) => await TickAsync();
+        _processTimer.Tick += async (_, _) => await ReadProcessesAsync();
+
+        // Ordenado por memoria al principio; si se pulsa otra columna, el orden se mantiene mientras se actualiza.
+        var view = (System.Windows.Data.ListCollectionView)System.Windows.Data.CollectionViewSource.GetDefaultView(Processes);
+        view.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(ProcessRow.MemoryBytes), System.ComponentModel.ListSortDirection.Descending));
+        view.IsLiveSorting = true;
+        foreach (var p in new[] { nameof(ProcessRow.MemoryBytes), nameof(ProcessRow.CpuPercent), nameof(ProcessRow.Count), nameof(ProcessRow.Name) })
+            view.LiveSortingProperties.Add(p);
+    }
+
+    // ---------------------------------------------------------------- qué consume ahora (procesos)
+
+    private readonly ProcessUsageReader _processReader = new();
+    private readonly DispatcherTimer _processTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Dictionary<string, ProcessRow> _processRows = [];
+    private bool _readingProcesses;
+
+    public ObservableCollection<ProcessRow> Processes { get; } = [];
+
+    /// <summary>0 = «Qué consume ahora», 1 = «Todos los sensores».</summary>
+    [ObservableProperty] private int _subTab;
+    [ObservableProperty] private string _memorySummary = "";
+    [ObservableProperty] private string _processStatus = "Leyendo los procesos…";
+
+    private async Task ReadProcessesAsync()
+    {
+        if (_readingProcesses) return;
+        _readingProcesses = true;
+        try
+        {
+            var (apps, memory) = await Task.Run(() => (_processReader.Read(), ProcessUsageReader.ReadMemory()));
+            ShowProcesses(apps, memory);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            ProcessStatus = $"No se pudieron leer los procesos: {ex.Message}";
+        }
+        finally
+        {
+            _readingProcesses = false;
+        }
+    }
+
+    private void ShowProcesses(IReadOnlyList<AppUsage> apps, MemoryStatus memory)
+    {
+        var seen = new HashSet<string>();
+        foreach (var a in apps)
+        {
+            seen.Add(a.Key);
+            if (!_processRows.TryGetValue(a.Key, out var row))
+            {
+                row = new ProcessRow(a.Key);
+                _processRows[a.Key] = row;
+                Processes.Add(row);
+            }
+            row.Name = a.Name;
+            row.Note = a.Note;
+            row.Path = a.Path;
+            row.Count = a.Count;
+            row.CountText = a.Count == 1 ? "" : $"{a.Count} procesos";
+            row.MemoryBytes = a.MemoryBytes;
+            row.MemoryText = PCHealth.Core.Formatting.ByteSize.Format(a.MemoryBytes);
+            row.MemoryShare = memory.TotalBytes == 0 ? 0 : Math.Min(100, 100.0 * a.MemoryBytes / memory.TotalBytes);
+            row.CpuPercent = a.CpuPercent;
+            row.CpuText = a.CpuPercent >= 0.1 ? $"{a.CpuPercent:F1} %" : "0 %";
+        }
+        foreach (var gone in _processRows.Keys.Where(k => !seen.Contains(k)).ToList())
+        {
+            Processes.Remove(_processRows[gone]);
+            _processRows.Remove(gone);
+        }
+
+        MemorySummary = memory.TotalBytes == 0 ? "" :
+            $"{PCHealth.Core.Formatting.ByteSize.Format(memory.UsedBytes)} de {PCHealth.Core.Formatting.ByteSize.Format(memory.TotalBytes)} en uso ({memory.UsedPercent:F0} %)";
+        ProcessStatus = $"{apps.Count} aplicaciones · {apps.Sum(a => a.Count)} procesos · se actualiza cada 2 segundos";
+    }
+
+    [RelayCommand]
+    private static void OpenTaskManager()
+    {
+        try { Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { }
     }
 
     public ChartTile CpuTemp { get; } = new("Temperatura de la CPU", "", 100);
@@ -79,6 +186,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _status = "Los sensores se leen al abrir esta pestaña.";
     [ObservableProperty] private string _accessText = "";
     [ObservableProperty] private bool _limitedAccess;
+    [ObservableProperty] private bool _showAccessNotice;
     [ObservableProperty] private bool _needsPawnIo;
     [ObservableProperty] private bool _hasAlerts;
     [ObservableProperty] private bool _hasFans;
@@ -92,13 +200,19 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     private async Task StartCoreAsync()
     {
+        // Los procesos no dependen de los sensores: se leen aunque LibreHardwareMonitor falle.
+        await ReadProcessesAsync();
+        _processTimer.Start();
+
         Status = "Detectando sensores…";
         try
         {
             _sensors = await Task.Run(HardwareSensors.Open);
             var access = _sensors.Access;
             AccessText = access.Explanation;
+            _noticeKey = access.NoticeKey;
             LimitedAccess = !access.FullAccess;
+            ShowAccessNotice = LimitedAccess && _noticeKey != PCHealth.Core.Actions.AppSettings.Load().HiddenSensorNotice;
             NeedsPawnIo = !access.PawnIoInstalled;
             IsRunning = true;
             await TickAsync();
@@ -203,6 +317,22 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     private static HealthLevel LoadLevel(SensorReading? r) => r is null ? HealthLevel.Unknown : HealthLevel.Good;
 
+    private string? _noticeKey;
+
+    /// <summary>La «x» del aviso de acceso: no vuelve a salir mientras la situación sea la misma.
+    /// La tarjeta de temperatura de la CPU sigue diciendo por qué no hay dato.</summary>
+    [RelayCommand]
+    private void HideAccessNotice()
+    {
+        ShowAccessNotice = false;
+        try
+        {
+            var settings = PCHealth.Core.Actions.AppSettings.Load();
+            (settings with { HiddenSensorNotice = _noticeKey }).Save();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Última versión del instalador oficial (repositorio del autor de PawnIO en GitHub).</summary>
     public string PawnIoDownloadUrl => SensorAccess.PawnIoDownloadUrl;
 
@@ -227,6 +357,7 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _processTimer.Stop();
         _sensors?.Dispose();
     }
 }

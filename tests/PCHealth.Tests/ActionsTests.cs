@@ -90,6 +90,37 @@ public sealed class ActionsTests : IDisposable
     }
 
     [Fact]
+    public void Uninstall_FindsWingetNames_EvenWhenTruncated()
+    {
+        var programs = new[]
+        {
+            new InstalledProgram("7-Zip 25.01 (x64)", "Igor Pavlov", null, "u.exe", true),
+            new InstalledProgram("Microsoft Visual C++ 2015-2022 Redistributable (x64) - 14.44.35211", "Microsoft", null, "vc64.exe", true),
+            new InstalledProgram("Microsoft Visual C++ 2015-2022 Redistributable (x86) - 14.44.35211", "Microsoft", null, "vc86.exe", true),
+        };
+        // Los nombres de la pestaña Actualizaciones vienen de winget, que usa los de «Aplicaciones instaladas».
+        Assert.Equal("u.exe", Uninstallers.Find(programs, "7-Zip 25.01 (x64)", null)!.UninstallCommand);
+        // winget recorta los largos con «…».
+        Assert.Equal("vc86.exe", Uninstallers.Find(programs, "Microsoft Visual C++ 2015-2022 Redistributable (x86) - 14…", null)!.UninstallCommand);
+        Assert.Null(Uninstallers.Find(programs, "Mi…", null)); // demasiado corto para fiarse
+    }
+
+    [Fact]
+    public async Task Uninstall_WaitsUntilTheProgramLeavesInstalledApps()
+    {
+        var app = new InstalledProgram("Spotify", null, null, @"C:\Users\u\AppData\Roaming\Spotify\Spotify.exe /uninstall", false);
+        var other = new InstalledProgram("Spotify", null, null, @"C:\Otro\unins000.exe", true); // otra instalación con el mismo nombre
+        var reads = 0;
+        IReadOnlyList<InstalledProgram> Read() => ++reads < 3 ? [app, other] : [other];
+
+        Assert.True(await Uninstallers.WaitUntilGoneAsync(app, TimeSpan.FromSeconds(10), read: Read, every: TimeSpan.FromMilliseconds(1)));
+        Assert.Equal(3, reads);
+
+        // Si se cancela el asistente, sigue instalado y se deja de mirar al agotarse el tiempo.
+        Assert.False(await Uninstallers.WaitUntilGoneAsync(app, TimeSpan.FromMilliseconds(50), read: () => [app], every: TimeSpan.FromMilliseconds(5)));
+    }
+
+    [Fact]
     public void Cleaner_RefusesGeneralPaths()
     {
         Assert.Throws<InvalidOperationException>(() => CacheCleaner.Guard(@"C:\"));

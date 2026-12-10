@@ -56,6 +56,12 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos. Con dos gráficas, las tarjetas principales muestran la dedicada.
 - Avisos de temperatura alta, limitación térmica y ventilador parado.
 - Controlador PawnIO (firmado, se instala aparte). PCHealth no usa WinRing0; sin controlador oculta los valores que serían inventados.
+- El aviso de PawnIO o de administrador se cierra con su «x» y no vuelve mientras la situación sea la misma; si cambia (por ejemplo, se instala PawnIO pero falta abrir como administrador), sale el aviso nuevo.
+- **«Qué consume ahora»**: memoria y CPU de cada aplicación, sumando todos sus procesos.
+  - Se actualiza cada 2 segundos y se puede ordenar por columna.
+  - La memoria es la privada, como en el Administrador de tareas.
+  - Nombra con claridad los procesos de Windows que confunden y explica algunos, como la memoria comprimida o las máquinas virtuales.
+  - Se abre desde «Ver qué la consume» en la tarjeta Memoria del Resumen.
 
 ### Navegadores escondidos
 - Detecta aplicaciones con su propia copia de Chromium (Electron, CEF, Qt WebEngine, NW.js), en Archivos de programa, AppData, Steam, Epic y la Store.
@@ -71,6 +77,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 ### Actualizaciones
 - Pregunta a winget qué programas del equipo tienen versión nueva (la primera vez que se abre la pestaña; buscar no instala nada).
 - Lista con casillas, versión instalada y nueva; «Actualizar» por fila o «Actualizar N seleccionadas» en una sola ventana de winget.
+- «Desinstalar» por fila, para quitar lo que ya no usas en vez de actualizarlo: abre el desinstalador del propio programa y, cuando el programa desaparece de «Aplicaciones instaladas», lo quita de la lista (si se cancela, se queda).
 - **«Qué trae»**: flecha que despliega un resumen de las novedades de la versión (de la ficha de winget, sin autores ni cambios internos) y enlace a las notas completas.
 
 ### Modo de acciones
@@ -154,6 +161,10 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Navegadores escondidos: nombres más claros para carpetas genéricas («Epic Games Launcher» en vez de «Launcher»).
 - Equipos con gráfica integrada y dedicada: los pantallazos azules de la gráfica nombran los controladores de las dos, dicen cuál falta por actualizar y ofrecen la descarga de cada fabricante; el aviso de controlador antiguo dice de qué gráfica es; Sensores muestra la dedicada.
 - Servicio: dependencias actualizadas a la 11.0.1 (corrige una vulnerabilidad de System.Text.Json).
+- Espacio en disco: el árbol de carpetas se lee en el tema oscuro.
+- Actualizaciones: botón «Desinstalar» en cada programa (también encuentra los de nombre largo, que winget recorta).
+- Sensores: nueva vista «Qué consume ahora», con la memoria y la CPU de cada aplicación; se llega desde la tarjeta Memoria del Resumen.
+- Sensores: el aviso de PawnIO o de administrador se puede cerrar con una «x».
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

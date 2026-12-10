@@ -116,6 +116,12 @@
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="12"
                                                    TextWrapping="Wrap" MinHeight="32"/>
+                                        <TextBlock Margin="0,4,0,0" FontSize="12" Visibility="{Binding HasLink, Converter={StaticResource BoolToVis}}">
+                                            <Hyperlink Command="{Binding DataContext.ShowMemoryUsageCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       Foreground="{DynamicResource AccentBrush}">
+                                                <Run Text="{Binding LinkText, Mode=OneWay}"/>
+                                            </Hyperlink>
+                                        </TextBlock>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -821,8 +827,15 @@
                 <!-- Qué se puede leer y por qué -->
                 <Border Grid.Row="0" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnLineBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14,10" Margin="0,0,0,12"
-                        Visibility="{Binding LimitedAccess, Converter={StaticResource BoolToVis}}">
+                        Visibility="{Binding ShowAccessNotice, Converter={StaticResource BoolToVis}}">
                     <DockPanel>
+                        <!-- La «x»: oculta el aviso mientras la situación sea la misma (se guarda en ajustes.json). -->
+                        <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" VerticalAlignment="Top" Margin="10,-2,-4,0"
+                                Command="{Binding HideAccessNoticeCommand}" ToolTip="Ocultar este aviso"
+                                AutomationProperties.Name="Ocultar este aviso">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="4"
+                                       Foreground="{DynamicResource WarnTextBrush}"/>
+                        </Button>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                             <Button Style="{StaticResource FlatButton}" Padding="12,5" Content="Reiniciar como administrador"
                                     Command="{Binding DataContext.RestartAsAdminCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
@@ -901,21 +914,70 @@
                     <ContentControl Content="{Binding GpuLoad}" ContentTemplate="{StaticResource ChartTileTemplate}"/>
                 </UniformGrid>
 
-                <!-- Todos los sensores -->
-                <Border Grid.Row="3" Style="{StaticResource Card}">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="Todos los sensores" Style="{StaticResource SectionTitle}"/>
-                        <DataGrid ItemsSource="{Binding Rows}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Componente" Binding="{Binding Device}" Width="2*"/>
-                                <DataGridTextColumn Header="Sensor" Binding="{Binding Name}" Width="2*"/>
-                                <DataGridTextColumn Header="Tipo" Binding="{Binding KindText}" Width="*"/>
-                                <DataGridTextColumn Header="Ahora" Binding="{Binding Value}" Width="*"/>
-                                <DataGridTextColumn Header="Mínimo (5 min)" Binding="{Binding Min}" Width="*"/>
-                                <DataGridTextColumn Header="Máximo (5 min)" Binding="{Binding Max}" Width="*"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </DockPanel>
+                <!-- Qué consume ahora (procesos) y todos los sensores -->
+                <Border Grid.Row="3" Style="{StaticResource Card}" Padding="6">
+                    <TabControl Style="{StaticResource SubTabs}" SelectedIndex="{Binding SubTab}">
+                        <TabItem Header="Qué consume ahora">
+                            <DockPanel Margin="8,6,8,4">
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Padding="12,5" VerticalAlignment="Center"
+                                            Content="Abrir el Administrador de tareas" Command="{Binding OpenTaskManagerCommand}"
+                                            ToolTip="Para cerrar un programa que se ha quedado colgado o gasta demasiado"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding MemorySummary}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,12,0"
+                                                   Text="Cada aplicación suma todos sus procesos. La memoria es la privada, la misma que enseña el Administrador de tareas."/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <DataGrid ItemsSource="{Binding Processes}">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Header="Aplicación" Width="3*" SortMemberPath="Name" CanUserSort="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type vm:ProcessRow}">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding ToolTipText}">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="6,0,0,0"
+                                                                   Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                                                   Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Procesos" Binding="{Binding CountText}" SortMemberPath="Count" Width="*"/>
+                                        <DataGridTemplateColumn Header="Memoria" Width="2*" SortMemberPath="MemoryBytes" CanUserSort="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate DataType="{x:Type vm:ProcessRow}">
+                                                    <Grid VerticalAlignment="Center">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="70"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding MemoryText}" FontWeight="SemiBold"/>
+                                                        <ProgressBar Grid.Column="1" Maximum="100" Value="{Binding MemoryShare, Mode=OneWay}" Height="4"
+                                                                     MinHeight="4" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                                     ToolTip="Parte de toda la memoria del equipo"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="CPU" Binding="{Binding CpuText}" SortMemberPath="CpuPercent" Width="*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="Todos los sensores">
+                            <DataGrid ItemsSource="{Binding Rows}" Margin="8,6,8,4">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Componente" Binding="{Binding Device}" Width="2*"/>
+                                    <DataGridTextColumn Header="Sensor" Binding="{Binding Name}" Width="2*"/>
+                                    <DataGridTextColumn Header="Tipo" Binding="{Binding KindText}" Width="*"/>
+                                    <DataGridTextColumn Header="Ahora" Binding="{Binding Value}" Width="*"/>
+                                    <DataGridTextColumn Header="Mínimo (5 min)" Binding="{Binding Min}" Width="*"/>
+                                    <DataGridTextColumn Header="Máximo (5 min)" Binding="{Binding Max}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+                    </TabControl>
                 </Border>
 
                 <TextBlock Grid.Row="4" Text="{Binding Status}" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0"/>
@@ -1587,7 +1649,7 @@
                                 <ColumnDefinition Width="150"/>
                                 <ColumnDefinition Width="150"/>
                                 <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="220"/>
                             </Grid.ColumnDefinitions>
                             <CheckBox IsChecked="{Binding AllSelected}" IsThreeState="False" VerticalAlignment="Center"
                                       ToolTip="Marcar o desmarcar todos"/>
@@ -1610,7 +1672,7 @@
                                                     <ColumnDefinition Width="150"/>
                                                     <ColumnDefinition Width="150"/>
                                                     <ColumnDefinition Width="150"/>
-                                                    <ColumnDefinition Width="110"/>
+                                                    <ColumnDefinition Width="220"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto"/>
@@ -1635,10 +1697,17 @@
                                                                    Margin="6,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
-                                                <Button Grid.Column="5" Style="{StaticResource FlatButton}" Content="Actualizar" HorizontalAlignment="Right"
-                                                        Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        CommandParameter="{Binding}"
-                                                        Visibility="{Binding DataContext.Actions.Enabled, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}"/>
+                                                <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                            Visibility="{Binding DataContext.Actions.Enabled, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
+                                                    <Button Style="{StaticResource FlatButton}" Content="{Binding UninstallText}" Margin="0,0,8,0"
+                                                            IsEnabled="{Binding CanAct}"
+                                                            ToolTip="Abre el desinstalador del propio programa, por si ya no lo usas y prefieres quitarlo"
+                                                            Command="{Binding DataContext.UninstallOneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <Button Style="{StaticResource FlatButton}" Content="Actualizar" IsEnabled="{Binding CanAct}"
+                                                            Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </StackPanel>
 
                                                 <!-- Novedades de la versión nueva -->
                                                 <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Margin="0,10,0,4" Padding="14,10"

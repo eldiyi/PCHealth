@@ -19,6 +19,12 @@ public sealed record AppSettings
     /// <summary>Avisos dados por solucionados con «Ya lo he solucionado» (ver <see cref="Diagnostics.RemedyKind.Dismiss"/>).</summary>
     public IReadOnlyList<string> DismissedFindings { get; init; } = [];
 
+    /// <summary>
+    /// Aviso de Sensores cerrado con la «x» (<see cref="Sensors.SensorAccess.NoticeKey"/>). Si cambia la situación
+    /// (por ejemplo, se instala PawnIO pero falta abrir como administrador), sale el aviso nuevo.
+    /// </summary>
+    public string? HiddenSensorNotice { get; init; }
+
     public static string DefaultPath =>
         Environment.GetEnvironmentVariable("PCHEALTH_SETTINGS") is { Length: > 0 } custom
             ? custom

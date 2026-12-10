@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Apps;
 
 namespace PCHealth.App.ViewModels;
@@ -15,6 +16,14 @@ public sealed partial class UpdateRow(WingetUpgrade upgrade) : ObservableObject
     public string Available => Upgrade.Available;
 
     [ObservableProperty] private bool _isSelected = true;
+
+    /// <summary>Su desinstalador está abierto: se esperan los cambios para quitar la fila.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAct), nameof(UninstallText))]
+    private bool _isUninstalling;
+
+    public bool CanAct => !IsUninstalling;
+    public string UninstallText => IsUninstalling ? "Desinstalando…" : "Desinstalar";
 
     // ---------------------------------------------------------------- novedades (al desplegar la flecha)
 
@@ -187,6 +196,56 @@ public sealed partial class UpdatesViewModel : ObservableObject
 
     [RelayCommand]
     private Task UpdateSelectedAsync() => UpdateAsync(Items.Where(i => i.IsSelected).ToList());
+
+    /// <summary>
+    /// Si no quieres actualizarlo porque ya no lo usas: abre el desinstalador del propio programa (como en Navegadores
+    /// escondidos), con la misma confirmación y punto de restauración que el resto de acciones.
+    /// </summary>
+    [RelayCommand]
+    private async Task UninstallOneAsync(UpdateRow? row)
+    {
+        if (row is null) return;
+        if (!Actions.Enabled)
+        {
+            StatusText = "Para desinstalar desde PCHealth, activa el modo de acciones (arriba a la derecha).";
+            return;
+        }
+        var programs = await Task.Run(Uninstallers.ReadAll);
+        if (Uninstallers.Find(programs, row.Name, null) is not { } program)
+        {
+            StatusText = $"No se ha encontrado el desinstalador de {row.Name} en «Aplicaciones instaladas». " +
+                         "Prueba desde Configuración → Aplicaciones → Aplicaciones instaladas.";
+            return;
+        }
+        if (await Actions.RunAsync(Uninstallers.Plan(program), () => Uninstallers.Launch(program, Actions.Log)) is not { } result)
+            return;
+        if (!result.Ok)
+        {
+            StatusText = $"No se pudo abrir el desinstalador: {result.Errors.FirstOrDefault()}";
+            return;
+        }
+
+        // Como al actualizar, la fila se va; pero solo cuando el programa ha desaparecido de verdad
+        // (si se cancela el asistente, se queda en la lista).
+        row.IsUninstalling = true;
+        StatusText = $"Se ha abierto el desinstalador de {program.Name}. Sigue sus pasos; la lista se actualiza sola al terminar.";
+        bool gone;
+        try { gone = await Uninstallers.WaitUntilGoneAsync(program, TimeSpan.FromMinutes(15)); }
+        catch (OperationCanceledException) { gone = false; }
+        row.IsUninstalling = false;
+        if (!Items.Contains(row)) return; // se ha vuelto a buscar mientras tanto
+        if (gone)
+        {
+            row.PropertyChanged -= Row_PropertyChanged;
+            Items.Remove(row);
+            NotifyCounts();
+            StatusText = $"{program.Name} se ha desinstalado.";
+        }
+        else
+        {
+            StatusText = $"{program.Name} sigue instalado. Si has cancelado el desinstalador, no ha cambiado nada.";
+        }
+    }
 
     private async Task UpdateAsync(IReadOnlyList<UpdateRow> rows)
     {
