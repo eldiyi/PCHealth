@@ -64,7 +64,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     public static string Rules =>
         $"Crítico −{HealthScore.CriticalPenalty} · Aviso −{HealthScore.WarningPenalty} · Sugerencia −{HealthScore.SuggestionPenalty} · Información no resta";
     public static string CategoryCapRule =>
-        $"Cada categoría resta como mucho {HealthScore.MaxPenaltyPerCategory} puntos: un mismo problema repetido no hunde la nota entera.";
+        $"Cada categoría resta como mucho {HealthScore.MaxPenaltyPerCategory} puntos: un mismo problema repetido no hunde la nota entera. " +
+        $"Entre todas, las sugerencias restan como mucho {HealthScore.MaxSuggestionPenalty}: son mejoras, no problemas.";
     public static string ChromiumCapRule =>
         $"Las aplicaciones con su propio Chromium restan como mucho {HealthScore.MaxPenaltyPerCheck["apps.chromium"]}: el motor depende de quien hace la aplicación, no de ti. " +
         $"Las copias de seguridad restan como mucho {HealthScore.MaxPenaltyPerCheck["security.backup"]}: no tenerlas no hace el equipo más lento, aunque conviene arreglarlo.";
@@ -166,6 +167,13 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
                 $"−{p.Applied}",
                 p.IsCapped ? $"sumaría −{p.Raw}; cuenta hasta su tope" : ""));
         }
+        var refund = HealthScore.SuggestionRefund(report.Outcomes);
+        if (refund > 0)
+            ScoreLines.Add(new ScoreLine(
+                "Tope de sugerencias",
+                $"entre todas restan como mucho {HealthScore.MaxSuggestionPenalty}",
+                $"+{refund}",
+                ""));
         HasScoreLines = ScoreLines.Count > 0;
         var lost = 100 - report.Score.Value;
         ScoreTotalText = lost == 0

@@ -77,8 +77,9 @@ public sealed partial class SpaceViewModel
 
     private void InitTools()
     {
-        _selectedSizeFilter = SizeFilters[1];
-        _selectedAgeFilter = AgeFilters[0];
+        // Por las propiedades generadas: antes de analizar nada, RefreshFiles solo vacía una lista vacía.
+        SelectedSizeFilter = SizeFilters[1];
+        SelectedAgeFilter = AgeFilters[0];
     }
 
     private void RefreshFiles()

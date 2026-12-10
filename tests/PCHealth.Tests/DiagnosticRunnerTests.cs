@@ -137,6 +137,40 @@ public class DiagnosticRunnerTests
     }
 
     [Fact]
+    public void Score_suggestions_together_cost_at_most_their_cap()
+    {
+        // Seis sugerencias en categorías distintas restarían 30; entre todas cuentan como mucho 15.
+        var suggestions = new[]
+        {
+            DiagnosticCategory.Espacio, DiagnosticCategory.Arranque, DiagnosticCategory.Aplicaciones,
+            DiagnosticCategory.Sistema, DiagnosticCategory.Memoria, DiagnosticCategory.Almacenamiento,
+        }.Select(c => Outcome(c, F(Severity.Suggestion))).ToList();
+        Assert.Equal(100 - HealthScore.MaxSuggestionPenalty, HealthScore.Compute(suggestions).Value);
+        Assert.Equal(30 - HealthScore.MaxSuggestionPenalty, HealthScore.SuggestionRefund(suggestions));
+
+        // Los avisos siguen restando todo lo suyo.
+        var withWarning = suggestions.Append(Outcome(DiagnosticCategory.Discos, F(Severity.Warning))).ToList();
+        Assert.Equal(100 - HealthScore.MaxSuggestionPenalty - HealthScore.WarningPenalty, HealthScore.Compute(withWarning).Value);
+
+        // Con pocas sugerencias no cambia nada.
+        Assert.Equal(0, HealthScore.SuggestionRefund([Outcome(DiagnosticCategory.Espacio, F(Severity.Suggestion), F(Severity.Suggestion))]));
+    }
+
+    [Fact]
+    public void Score_suggestion_cap_counts_the_category_cap_first()
+    {
+        // Espacio: 3 avisos (45) + 2 sugerencias (10) = 55 → tope de 50, de los que solo 5 son de sugerencias.
+        // Sistema: 3 sugerencias (15). En total, 20 de sugerencias → se devuelven 5.
+        var outcomes = new[]
+        {
+            Outcome(DiagnosticCategory.Espacio, F(Severity.Warning), F(Severity.Warning), F(Severity.Warning), F(Severity.Suggestion), F(Severity.Suggestion)),
+            Outcome(DiagnosticCategory.Sistema, F(Severity.Suggestion), F(Severity.Suggestion), F(Severity.Suggestion)),
+        };
+        Assert.Equal(5, HealthScore.SuggestionRefund(outcomes));
+        Assert.Equal(100 - 50 - 15 + 5, HealthScore.Compute(outcomes).Value);
+    }
+
+    [Fact]
     public void Score_embedded_chromium_only_costs_a_few_points()
     {
         // Un aviso y dos sugerencias restarían 25; el Chromium de dentro de las apps no lo controla el usuario.

@@ -97,6 +97,7 @@ public static partial class ScheduledTaskReader
         return name.Length > 0 ? name : path;
     }
 
-    [GeneratedRegex(@"S-1-5-[\d-]+|\{?[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}\}?|\b[0-9A-F]{16}\b")]
+    // HP y otros añaden «-sid-S-1-5-…» a la copia por usuario de la tarea: se quita también el «-sid».
+    [GeneratedRegex(@"(?:-sid-)?S-1-5-[\d-]+|\{?[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}\}?|\b[0-9A-F]{16}\b")]
     private static partial Regex SidOrGuid();
 }

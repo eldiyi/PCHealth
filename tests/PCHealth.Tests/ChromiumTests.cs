@@ -144,6 +144,8 @@ public class ChromiumTests
     [InlineData(@"D:\programas\steam\bin\cef\cef.win64", "Steam")]
     [InlineData(@"C:\Program Files (x86)\Epic Games\Epic Online Services\managedArtifacts\98bc04bc842e4906993fd6d6644ffb8d\Win64", "Epic Online Services")]
     [InlineData(@"C:\Program Files\Electronic Arts\EA Desktop\13.730.0.6243-1781816439\EA Desktop", "EA Desktop")]
+    [InlineData(@"C:\Program Files\Epic Games\Launcher\Engine\Binaries\ThirdParty\CEF3\Win64", "Epic Games Launcher")]
+    [InlineData(@"C:\Program Files\Launcher\bin", "Launcher")]
     public void Names_come_from_the_first_meaningful_folder(string dir, string expected)
         => Assert.Equal(expected, EmbeddedBrowserDetector.NameFromPath(dir));
 

@@ -38,6 +38,9 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
 {
     public static readonly TimeSpan Window = TimeSpan.FromDays(90);
 
+    /// <summary>A partir de cuántos apagados durante la suspensión (en <see cref="Window"/>) se sugiere revisarlo.</summary>
+    public const int SleepFailuresToSuggest = 5;
+
     public override string Id => "system.crashes";
     public override string Name => "Pantallazos azules y apagados bruscos";
     public override DiagnosticCategory Category => DiagnosticCategory.Sistema;
@@ -45,6 +48,8 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
     protected override CrashHistory Read(CancellationToken ct) => CrashAnalysis.Read(Window, ct);
 
     protected override IEnumerable<Finding> Evaluate(CrashHistory data, DiagnosticContext ctx) => Evaluate(data, ctx.Inventory.Gpus);
+
+    private static string DriverText(GpuInfo g) => g.DriverVersion + (g.DriverDate is { } d ? $" del {Date(d)}" : "");
 
     public static IEnumerable<Finding> Evaluate(CrashHistory history, IReadOnlyList<GpuInfo> gpus)
     {
@@ -56,20 +61,38 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 g.Count() > 1 ? $"{g.First().Stop.Name} ×{g.Count()}" : g.First().Stop.Name));
 
             var last = blue.Max(b => b.Time);
-            var gpu = gpus.FirstOrDefault(g => !g.Name.Contains("Basic", StringComparison.OrdinalIgnoreCase));
-            // Todos los pantallazos son de la gráfica y el controlador instalado es posterior al último:
+            // Con integrada y dedicada, el código de parada no dice cuál falló: se tienen en cuenta las dos, la dedicada primero.
+            var adapters = gpus.Where(g => g.Kind != GpuKind.Basic)
+                .OrderBy(g => g.Kind == GpuKind.Dedicated ? 0 : 1)
+                .ToList();
+            // Todos los pantallazos son de la gráfica y todos sus controladores son posteriores al último:
             // ya se ha hecho lo que se recomienda, así que se queda en información hasta ver si se repite.
-            var driverUpdated = blue.All(b => b.Stop.IsGraphics) && gpu?.DriverDate is { } newer && newer.Date > last.Date;
+            var driverUpdated = blue.All(b => b.Stop.IsGraphics) && adapters.Count > 0 &&
+                                adapters.All(g => g.DriverDate is { } newer && newer.Date > last.Date);
 
             var fix = top.Advice;
-            if (top.IsGraphics && gpu is not null)
-                fix += $" Ahora tienes el controlador {gpu.DriverVersion}" + (gpu.DriverDate is { } dd ? $" del {Date(dd)}." : ".");
+            if (top.IsGraphics && adapters.Count == 1)
+                fix += $" Ahora tienes el controlador {DriverText(adapters[0])}.";
+            else if (top.IsGraphics && adapters.Count > 1)
+            {
+                var outdated = adapters.Where(g => g.DriverDate is not { } d || d.Date <= last.Date).ToList();
+                fix += " Tienes dos gráficas y el pantallazo no dice cuál falló: " +
+                       string.Join("; ", adapters.Select(g => $"{GpuKinds.Describe(g, adapters)}, controlador {DriverText(g)}")) + "." +
+                       (outdated.Count == 0 ? ""
+                           : outdated.Count < adapters.Count
+                               ? $" Actualiza la que tiene el controlador anterior al pantallazo: {string.Join(" y ", outdated.Select(g => g.Name))}."
+                               : adapters.Count == 2 ? " Actualiza las dos." : " Actualízalas todas.");
+            }
             if (driverUpdated)
-                fix = $"Ya tienes un controlador posterior al último pantallazo ({gpu!.DriverVersion}, del {Date(gpu.DriverDate!.Value)}). " +
+                fix = (adapters.Count == 1
+                          ? $"Ya tienes un controlador posterior al último pantallazo ({DriverText(adapters[0])}). "
+                          : "Los controladores de tus gráficas son posteriores al último pantallazo. ") +
                       $"Si no vuelve a pasar, este aviso desaparecerá solo el {Date(last + Window)}.";
             var remedies = new List<Remedy>();
-            if (top.IsGraphics && !driverUpdated && gpus.Select(g => Remedy.GpuDriverPage(g.Name)).OfType<Remedy>().FirstOrDefault() is { } driver)
-                remedies.Add(driver);
+            if (top.IsGraphics && !driverUpdated)
+                remedies.AddRange(Remedy.GpuDriverPages(adapters
+                    .Where(g => adapters.Count == 1 || g.DriverDate is not { } d || d.Date <= last.Date)
+                    .Select(g => g.Name)));
             if (blue.FirstOrDefault(b => b.DumpPath is not null)?.DumpPath is { } dump)
             {
                 fix += $" El último minivolcado está en {dump} (se puede analizar con WinDbg).";
@@ -92,7 +115,23 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 Remedies: remedies);
         }
 
-        var shutdowns = history.Shutdowns;
+        var shutdowns = history.Shutdowns.Where(s => !s.DuringSleep).ToList();
+        var asleep = history.Shutdowns.Where(s => s.DuringSleep).ToList();
+        if (asleep.Count > 0)
+        {
+            yield return new Finding(
+                "system.crashes.sleep", asleep.Count >= SleepFailuresToSuggest ? Severity.Suggestion : Severity.Info,
+                asleep.Count == 1
+                    ? "1 vez el equipo se apagó mientras estaba suspendido o hibernando"
+                    : $"{asleep.Count} veces el equipo se apagó mientras estaba suspendido o hibernando",
+                "Windows estaba en suspensión o hibernación y no volvió con normalidad. En un portátil lo más habitual es que se " +
+                "acabara la batería mientras dormía, y no es grave. Si te pasa con batería o enchufado, suele ser un controlador " +
+                "o la BIOS que no se lleva bien con la suspensión: al despertar se reinicia y pierdes lo que tenías abierto.",
+                "Si no se quedó sin batería: actualiza la BIOS, el chipset y la gráfica desde la web del fabricante del equipo. " +
+                "Mientras tanto, guardar antes de cerrar la tapa evita perder trabajo.",
+                string.Join(" · ", asleep.Take(5).Select(s => Date(s.Time))),
+                Remedies: [Remedy.ReliabilityMonitor, Remedy.Dismiss("system.crashes.sleep", asleep.Max(s => s.Time))]);
+        }
         if (shutdowns.Count > 0)
         {
             var button = shutdowns.Count(s => s.PowerButtonPressed);
@@ -213,7 +252,7 @@ public sealed class BootPerformanceCheck(Func<CancellationToken, BootPerformance
 /// <summary>Programas que se abren al iniciar sesión y tareas que se ejecutan a menudo.</summary>
 public sealed record StartupData(IReadOnlyList<AutostartEntry> Autostart, IReadOnlyList<ScheduledTaskInfo> Tasks);
 
-public sealed class StartupCheck(Func<CancellationToken, StartupData>? source = null) : DataHealthCheck<StartupData>(source)
+public sealed partial class StartupCheck(Func<CancellationToken, StartupData>? source = null) : DataHealthCheck<StartupData>(source)
 {
     /// <summary>Por encima de esto se sugiere hacer limpieza.</summary>
     public const int ManyPrograms = 12;
@@ -228,15 +267,22 @@ public sealed class StartupCheck(Func<CancellationToken, StartupData>? source = 
 
     public static IEnumerable<Finding> Evaluate(StartupData data)
     {
-        var programs = data.Autostart.Where(a => a.Enabled).Select(a => FriendlyName(a.Name))
-            .Concat(data.Tasks.Where(t => t.AtLogon || t.AtBoot).Select(t => t.DisplayName))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        var all = data.Autostart.Where(a => a.Enabled)
+            .Select(a => new StartupProgram(FriendlyName(a.Name), a.ExecutablePath ?? AutostartReader.ExecutableFromCommand(a.Command)))
+            .Concat(data.Tasks.Where(t => t.AtLogon || t.AtBoot)
+                .Select(t => new StartupProgram(t.DisplayName, t.Command is null ? null : AutostartReader.ExecutableFromCommand(t.Command))))
             .ToList();
+        var windows = all.Where(p => IsWindowsComponent(p.Exe)).ToList();
+        var programs = Group(all.Except(windows)).ToList();
         if (programs.Count > 0)
             yield return new Finding("boot.startup.programs", programs.Count > ManyPrograms ? Severity.Suggestion : Severity.Info,
                 programs.Count == 1 ? "1 programa se abre al iniciar sesión" : $"{programs.Count} programas se abren al iniciar sesión",
                 "Cada uno compite por el disco y el procesador justo al arrancar, y muchos se quedan después en segundo plano. " +
-                "En un equipo limpio suelen ser unos pocos.",
+                "En un equipo limpio suelen ser unos pocos." +
+                (windows.Count > 0
+                    ? $" No se cuentan {(windows.Count == 1 ? "1 componente" : $"{windows.Count} componentes")} de Windows o de controladores " +
+                      $"({string.Join(", ", windows.Select(w => w.Name).Distinct(StringComparer.OrdinalIgnoreCase))}), que conviene dejar."
+                    : ""),
                 "Desactiva los que no necesites en Administrador de tareas → Aplicaciones de arranque. Los que vienen de tareas " +
                 "programadas se gestionan en el Programador de tareas.",
                 string.Join(", ", programs),
@@ -255,6 +301,51 @@ public sealed class StartupCheck(Func<CancellationToken, StartupData>? source = 
     }
 
     private static readonly Remedy TaskScheduler = Remedy.Program("Abrir el Programador de tareas", "taskschd.msc");
+
+    private sealed record StartupProgram(string Name, string? Exe);
+
+    /// <summary>
+    /// Un nombre por programa: se juntan las entradas con el mismo ejecutable o la misma carpeta de programa
+    /// (la tarea por usuario y la general de HP, OneDrive.exe y su OneDriveLauncher.exe en una subcarpeta de versión…).
+    /// Se queda el primer nombre, que es el del registro o la carpeta Inicio si lo hay.
+    /// </summary>
+    private static IEnumerable<string> Group(IEnumerable<StartupProgram> programs)
+    {
+        var groups = new List<(string Name, HashSet<string> Keys)>();
+        foreach (var p in programs)
+        {
+            var keys = Keys(p).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var match = groups.FindIndex(g => g.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase) || g.Keys.Overlaps(keys));
+            if (match < 0) groups.Add((p.Name, keys));
+            else groups[match].Keys.UnionWith(keys);
+        }
+        return groups.Select(g => g.Name);
+    }
+
+    private static IEnumerable<string> Keys(StartupProgram p)
+    {
+        if (string.IsNullOrWhiteSpace(p.Exe)) yield break;
+        yield return "exe:" + Path.GetFileName(p.Exe);
+        var dir = Path.GetDirectoryName(p.Exe);
+        while (!string.IsNullOrEmpty(dir) && VersionFolder().IsMatch(Path.GetFileName(dir)))
+            dir = Path.GetDirectoryName(dir);
+        if (!string.IsNullOrEmpty(dir)) yield return "dir:" + dir.TrimEnd('\\');
+    }
+
+    /// <summary>Programas de la carpeta de Windows (Seguridad de Windows, servicios de audio de los controladores…).</summary>
+    public static bool IsWindowsComponent(string? exe)
+    {
+        if (string.IsNullOrWhiteSpace(exe)) return false;
+        var windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        return (windir.Length > 0 && exe.StartsWith(windir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+               || WindowsFolder().IsMatch(exe);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(\d+(\.\d+)+|app-\d+(\.\d+)+)$")]
+    private static partial System.Text.RegularExpressions.Regex VersionFolder();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z]:\\Windows\\", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex WindowsFolder();
 
     /// <summary>"electron.app.The iTero Coach" → "The iTero Coach"; "com.overwolf.curseforge" → "curseforge".</summary>
     public static string FriendlyName(string name)
@@ -321,7 +412,25 @@ public sealed class RuntimesCheck(Func<CancellationToken, IReadOnlyList<RuntimeI
 
     public static IEnumerable<Finding> Evaluate(IReadOnlyList<RuntimeInstall> runtimes, DateOnly today)
     {
-        var unsupported = runtimes.Where(r => r.IsUnsupported(today)).ToList();
+        // .NET lo instalan los propios programas que lo necesitan, versión a versión: no se sabe cuál lo usa y quitarlo
+        // puede romper alguno. Se informa, sin restar, y aparte de los runtimes que instala uno mismo (Python, Node.js…).
+        var shared = runtimes.Where(r => r.Family == RuntimeInventory.DotNet && r.IsUnsupported(today)).ToList();
+        if (shared.Count > 0)
+        {
+            var versions = shared.GroupBy(r => r.Version).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
+            var size = (ulong)shared.Sum(r => (decimal)(r.SizeBytes ?? 0));
+            yield return new Finding("apps.runtimes.unsupported-shared", Severity.Info,
+                versions.Count == 1 ? $".NET {versions[0].Key} ya no recibe parches de seguridad" : $"{versions.Count} versiones de .NET ya no reciben parches de seguridad",
+                "Las instalan los programas que las necesitan, cada uno la suya. Mientras ese programa no pase a una versión nueva, " +
+                "seguirá usando código sin parches, pero quitarla lo rompería.",
+                "Mantén al día tus programas (pestaña Actualizaciones). Si sabes que ya no usas el programa que la instaló, " +
+                "desinstálalo y después la versión de .NET desde Configuración → Aplicaciones.",
+                string.Join(", ", versions.Select(g => $".NET {g.Key} (sin soporte desde {g.First().EndOfSupport!.Value.ToString("MMM yyyy", Es)})")),
+                size > 0 ? new Impact(DiskBytes: size) : null,
+                [ReliabilityCheck.InstalledApps]);
+        }
+
+        var unsupported = runtimes.Where(r => r.Family != RuntimeInventory.DotNet && r.IsUnsupported(today)).ToList();
         if (unsupported.Count > 0)
         {
             var size = (ulong)unsupported.Sum(r => (decimal)(r.SizeBytes ?? 0));
@@ -439,10 +548,10 @@ public sealed class GpuDriverCheck : SyncHealthCheck
 
     public static IEnumerable<Finding> Evaluate(IReadOnlyList<GpuInfo> gpus, DateOnly today)
     {
+        var several = GpuKinds.IsHybrid(gpus);
         foreach (var g in gpus)
         {
-            if (g.Name.Contains("Basic Display", StringComparison.OrdinalIgnoreCase) ||
-                g.Name.Contains("Básico", StringComparison.OrdinalIgnoreCase))
+            if (g.Kind == GpuKind.Basic)
             {
                 yield return new Finding("system.gpu-driver.missing", Severity.Warning,
                     "La tarjeta gráfica funciona sin su controlador",
@@ -453,13 +562,32 @@ public sealed class GpuDriverCheck : SyncHealthCheck
             }
             if (g.DriverDate is not { } date) continue;
             var days = today.DayNumber - DateOnly.FromDateTime(date).DayNumber;
-            if (days > 365)
-                yield return new Finding("system.gpu-driver.old", Severity.Suggestion,
-                    $"El controlador de la gráfica es de hace {ChromiumAge.Describe(days)["de hace ".Length..]}",
-                    $"Versión {g.DriverVersion} del {date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("es-ES"))}. Los controladores nuevos corrigen " +
-                    "fallos y cuelgues y mejoran el rendimiento en juegos recientes.",
-                    "Descarga el último desde la web de NVIDIA, AMD o Intel. En portátiles, a veces conviene usar el del fabricante del equipo.",
-                    g.Name, Remedies: DriverRemedies(g.Name));
+            if (days <= 365) continue;
+
+            var age = ChromiumAge.Describe(days)["de hace ".Length..];
+            var which = (several, g.Kind) switch
+            {
+                (true, GpuKind.Integrated) => "de la gráfica integrada",
+                (true, GpuKind.Dedicated) => "de la gráfica dedicada",
+                _ => "de la gráfica",
+            };
+            // Con dos gráficas, la integrada suele dibujar el escritorio, el navegador y el vídeo, y la dedicada entra en juegos
+            // y programas pesados: las dos importan, pero para cosas distintas.
+            var role = (several, g.Kind) switch
+            {
+                (true, GpuKind.Integrated) => " En tu equipo es la que dibuja el escritorio, el navegador y el vídeo; la dedicada entra en juegos y programas pesados.",
+                (true, GpuKind.Dedicated) => " Es la que usan los juegos y los programas pesados.",
+                _ => "",
+            };
+            yield return new Finding("system.gpu-driver.old", Severity.Suggestion,
+                $"El controlador {which} es de hace {age}",
+                $"Versión {g.DriverVersion} del {date.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("es-ES"))}. Los controladores nuevos corrigen " +
+                "fallos y cuelgues y mejoran el rendimiento en juegos recientes." + role,
+                g.Kind == GpuKind.Integrated
+                    ? "Descarga el último desde la web del fabricante de la gráfica. En portátiles, mira antes en la web del fabricante del " +
+                      "equipo: a veces trae uno adaptado a tu modelo (brillo, ahorro de batería, cambio entre gráficas)."
+                    : "Descarga el último desde la web de NVIDIA, AMD o Intel. En portátiles, a veces conviene usar el del fabricante del equipo.",
+                GpuKinds.Describe(g, gpus), Remedies: DriverRemedies(g.Name));
         }
     }
 }

@@ -55,7 +55,62 @@ public sealed record GpuInfo(
     string Name,
     string DriverVersion,
     ulong? AdapterRamBytes,
-    DateTime? DriverDate = null);
+    DateTime? DriverDate = null)
+{
+    public GpuKind Kind => GpuKinds.Classify(Name);
+}
+
+/// <summary>Qué tipo de gráfica es. En portátiles es habitual tener una integrada y una dedicada a la vez.</summary>
+public enum GpuKind { Unknown, Integrated, Dedicated, Basic }
+
+public static partial class GpuKinds
+{
+    /// <summary>Por el nombre del adaptador, que es lo único fiable sin el controlador de cada fabricante.</summary>
+    public static GpuKind Classify(string name)
+    {
+        if (BasicName().IsMatch(name)) return GpuKind.Basic;
+        if (DedicatedName().IsMatch(name)) return GpuKind.Dedicated;
+        if (IntegratedName().IsMatch(name)) return GpuKind.Integrated;
+        return GpuKind.Unknown;
+    }
+
+    /// <summary>
+    /// La gráfica que más importa: la dedicada si la hay (juegos, vídeo, la que se calienta), si no la primera que no sea
+    /// el adaptador básico de Windows.
+    /// </summary>
+    public static GpuInfo? Primary(IEnumerable<GpuInfo> gpus)
+        => gpus.Where(g => g.Kind != GpuKind.Basic)
+            .OrderBy(g => g.Kind switch { GpuKind.Dedicated => 0, GpuKind.Unknown => 1, _ => 2 })
+            .FirstOrDefault();
+
+    /// <summary>Hay a la vez una integrada y una dedicada (lo normal en portátiles para juegos).</summary>
+    public static bool IsHybrid(IEnumerable<GpuInfo> all)
+    {
+        var kinds = all.Select(g => g.Kind).ToHashSet();
+        return kinds.Contains(GpuKind.Integrated) && kinds.Contains(GpuKind.Dedicated);
+    }
+
+    /// <summary>«NVIDIA GeForce RTX 4050 Laptop GPU (dedicada)» si hay integrada y dedicada; si no, solo el nombre.</summary>
+    public static string Describe(GpuInfo gpu, IEnumerable<GpuInfo> all)
+    {
+        return IsHybrid(all) && gpu.Kind is GpuKind.Integrated or GpuKind.Dedicated
+            ? $"{gpu.Name} ({(gpu.Kind == GpuKind.Dedicated ? "dedicada" : "integrada")})"
+            : gpu.Name;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"Basic Display|Basic Render|B[aá]sico", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex BasicName();
+
+    // NVIDIA siempre es dedicada; AMD: RX, Pro, FirePro, R5-R9, HD, VII; Intel: Arc A/B (Alchemist, Battlemage) y Arc Pro.
+    [System.Text.RegularExpressions.GeneratedRegex(@"NVIDIA|GeForce|Quadro|\bRTX\b|\bGTX\b|Tesla|Radeon\s*(\(TM\)\s*)?(RX|Pro|R[5-9]|HD|VII)\b|\bRX\s?\d{3,4}\b|FirePro|Arc\s*(\(TM\)\s*)?(A\d|B\d|Pro)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex DedicatedName();
+
+    // AMD «Radeon(TM) Graphics», «Radeon 780M», «Radeon Vega 8»; Intel UHD, Iris, HD Graphics, «Intel(R) Graphics», «Arc(TM) Graphics».
+    [System.Text.RegularExpressions.GeneratedRegex(@"Radeon\s*(\(TM\)\s*)?(Graphics|Vega|\d{3}M\b)|UHD|Iris|Intel.*(HD )?Graphics|Arc\s*(\(TM\)\s*)?Graphics",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex IntegratedName();
+}
 
 public enum DiskMediaType { Unknown, HDD, SSD, SCM }
 

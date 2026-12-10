@@ -59,7 +59,11 @@ public sealed record BlueScreen(DateTime Time, uint Code, string? DumpPath)
 }
 
 /// <summary>Un apagado sin cerrar Windows (corte de luz, cuelgue, botón de apagado mantenido…).</summary>
-public sealed record UnexpectedShutdown(DateTime Time, bool PowerButtonPressed);
+/// <param name="DuringSleep">
+/// Estaba suspendido o hibernando (<c>SleepInProgress</c> distinto de 0): en portátiles suele ser que se acabó la batería
+/// o que no volvió bien de la suspensión, no un cuelgue con el equipo en uso.
+/// </param>
+public sealed record UnexpectedShutdown(DateTime Time, bool PowerButtonPressed, bool DuringSleep = false);
 
 public sealed record CrashHistory(IReadOnlyList<BlueScreen> BlueScreens, IReadOnlyList<UnexpectedShutdown> Shutdowns);
 
@@ -95,7 +99,9 @@ public static class CrashAnalysis
             }
             else
             {
-                shutdowns.Add(new UnexpectedShutdown(e.Time, (e.GetLong("PowerButtonTimestamp") ?? 0) != 0));
+                shutdowns.Add(new UnexpectedShutdown(e.Time,
+                    (e.GetLong("PowerButtonTimestamp") ?? 0) != 0,
+                    (e.GetLong("SleepInProgress") ?? 0) != 0));
             }
         }
         return new CrashHistory(blue.OrderByDescending(b => b.Time).ToList(), shutdowns.OrderByDescending(s => s.Time).ToList());

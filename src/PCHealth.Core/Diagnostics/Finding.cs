@@ -87,13 +87,22 @@ public sealed record Remedy(RemedyKind Kind, string Label, string? Target = null
     public static readonly Remedy ChooseStartup = new(RemedyKind.ManageStartup, "Elegir cuáles quitar…");
 
     /// <summary>Página de descarga de controladores según el fabricante de la gráfica (null si no se reconoce).</summary>
-    public static Remedy? GpuDriverPage(string gpuName)
+    public static Remedy? GpuDriverPage(string gpuName, bool withVendor = false)
     {
         var n = gpuName.ToUpperInvariant();
-        var url = n.Contains("NVIDIA") || n.Contains("GEFORCE") || n.Contains("RTX") ? "https://www.nvidia.com/es-es/drivers/"
-            : n.Contains("AMD") || n.Contains("RADEON") ? "https://www.amd.com/es/support/download/drivers.html"
-            : n.Contains("INTEL") || n.Contains("ARC") ? "https://www.intel.es/content/www/es/es/support/detect.html"
-            : null;
-        return url is null ? null : Settings("Descargar el controlador", url);
+        var (vendor, url) = n.Contains("NVIDIA") || n.Contains("GEFORCE") || n.Contains("RTX") ? ("NVIDIA", "https://www.nvidia.com/es-es/drivers/")
+            : n.Contains("AMD") || n.Contains("RADEON") ? ("AMD", "https://www.amd.com/es/support/download/drivers.html")
+            : n.Contains("INTEL") || n.Contains("ARC") ? ("Intel", "https://www.intel.es/content/www/es/es/support/detect.html")
+            : ((string?)null, (string?)null);
+        return url is null ? null : Settings(withVendor ? $"Descargar el controlador de {vendor}" : "Descargar el controlador", url);
+    }
+
+    /// <summary>Una página de descarga por fabricante; con varios, el botón dice de cuál es.</summary>
+    public static IReadOnlyList<Remedy> GpuDriverPages(IEnumerable<string> gpuNames)
+    {
+        var plain = gpuNames.Select(n => GpuDriverPage(n)).OfType<Remedy>().DistinctBy(r => r.Target).ToList();
+        return plain.Count <= 1
+            ? plain
+            : gpuNames.Select(n => GpuDriverPage(n, withVendor: true)).OfType<Remedy>().DistinctBy(r => r.Target).ToList();
     }
 }

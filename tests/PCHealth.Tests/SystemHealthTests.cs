@@ -31,12 +31,12 @@ public class SystemHealthTests
         </EventData>
         """);
 
-    private static string KernelPower(string time, long bugcheck, long powerButton = 0) =>
+    private static string KernelPower(string time, long bugcheck, long powerButton = 0, int sleep = 0) =>
         Event(CrashAnalysis.KernelPowerProvider, 41, time, $"""
         <EventData>
           <Data Name="BugcheckCode">{bugcheck}</Data>
           <Data Name="BugcheckParameter1">0x0</Data>
-          <Data Name="SleepInProgress">0</Data>
+          <Data Name="SleepInProgress">{sleep}</Data>
           <Data Name="PowerButtonTimestamp">{powerButton}</Data>
         </EventData>
         """, level: 1);
@@ -96,6 +96,34 @@ public class SystemHealthTests
         Assert.Equal(2, h.Shutdowns.Count);
         Assert.True(h.Shutdowns[0].PowerButtonPressed);
         Assert.False(h.Shutdowns[1].PowerButtonPressed);
+        Assert.All(h.Shutdowns, s => Assert.False(s.DuringSleep));
+    }
+
+    [Fact]
+    public void Crashes_ShutdownsDuringSleepAreSeparateAndMilder()
+    {
+        var events = new[]
+        {
+            KernelPower("2026-11-01T10:00:00.000Z", 0),
+            KernelPower("2026-11-02T10:00:00.000Z", 0, sleep: 6),
+            KernelPower("2026-11-03T10:00:00.000Z", 0, sleep: 6),
+            KernelPower("2026-11-04T10:00:00.000Z", 0, sleep: 4),
+        }.Select(EventLogSource.Parse);
+        var h = CrashAnalysis.Analyze(events);
+        Assert.Equal(3, h.Shutdowns.Count(s => s.DuringSleep));
+
+        var findings = CrashCheck.Evaluate(h, []).ToList();
+        var awake = findings.Single(f => f.CheckId == "system.crashes.shutdown");
+        Assert.Equal(Severity.Info, awake.Severity);           // solo 1 con el equipo en uso
+        Assert.StartsWith("1 apagado brusco", awake.Title);
+        var sleep = findings.Single(f => f.CheckId == "system.crashes.sleep");
+        Assert.Equal(Severity.Info, sleep.Severity);            // 3, por debajo de 5
+        Assert.StartsWith("3 veces", sleep.Title);
+
+        // Muchas veces seguidas ya merece una sugerencia, nunca un aviso.
+        var many = new CrashHistory([], Enumerable.Range(0, 10).Select(i => new UnexpectedShutdown(new DateTime(2026, 11, 1).AddDays(i), false, true)).ToList());
+        var only = CrashCheck.Evaluate(many, []).Single();
+        Assert.Equal(Severity.Suggestion, only.Severity);
     }
 
     [Fact]
@@ -233,16 +261,26 @@ public class SystemHealthTests
             new RuntimeInstall("Python", "Python 3.12.4", "3.12", 100 * 1024 * 1024, new DateOnly(2028, 10, 31)),
             new RuntimeInstall(".NET", ".NET Runtime 6.0.36", "6.0.36", 70 * 1024 * 1024, new DateOnly(2024, 11, 12)),
             new RuntimeInstall(".NET", ".NET Runtime 8.0.11", "8.0.11", 70 * 1024 * 1024, new DateOnly(2026, 11, 10)),
+            new RuntimeInstall(".NET", ".NET Desktop Runtime 8.0.11", "8.0.11", 30 * 1024 * 1024, new DateOnly(2026, 11, 10)),
             new RuntimeInstall("Visual C++", "VC++ 2008", "9.0", null, null),
         };
 
         var f = RuntimesCheck.Evaluate(runtimes, Today).ToList();
 
+        // Python lo instala uno mismo: sugerencia.
         var unsupported = f.Single(x => x.CheckId == "apps.runtimes.unsupported");
-        Assert.Contains("Python 3.8.10", unsupported.Subject);
-        Assert.Contains(".NET Runtime 6.0.36", unsupported.Subject);
-        Assert.Contains(".NET Runtime 8.0.11", unsupported.Subject); // fin de soporte el 10 nov 2026
-        Assert.Equal(240UL * 1024 * 1024, unsupported.Impact!.DiskBytes);
+        Assert.Equal(Severity.Suggestion, unsupported.Severity);
+        Assert.StartsWith("Python 3.8.10", unsupported.Title);
+        Assert.DoesNotContain(".NET", unsupported.Subject);
+        Assert.Equal(100UL * 1024 * 1024, unsupported.Impact!.DiskBytes);
+
+        // .NET lo instalan los programas: solo información, una línea por versión (base y escritorio juntos).
+        var shared = f.Single(x => x.CheckId == "apps.runtimes.unsupported-shared");
+        Assert.Equal(Severity.Info, shared.Severity);
+        Assert.Equal("2 versiones de .NET ya no reciben parches de seguridad", shared.Title);
+        Assert.Contains(".NET 6.0.36", shared.Subject);
+        Assert.Contains(".NET 8.0.11", shared.Subject); // fin de soporte el 10 nov 2026
+        Assert.Equal(170UL * 1024 * 1024, shared.Impact!.DiskBytes);
         Assert.Contains("Python", f.Single(x => x.CheckId == "apps.runtimes.duplicated").Title); // .NET duplicado es normal
     }
 
@@ -283,6 +321,7 @@ public class SystemHealthTests
     [InlineData(@"\OneDrive Standalone Update Task-S-1-5-21-1-2-3-1001", "OneDrive Standalone Update Task")]
     [InlineData(@"\Vendor\Updater{8A1B2C3D-0000-1111-2222-333344445555}", "Updater")]
     [InlineData(@"\GoogleUpdateTaskMachineUA", "GoogleUpdateTaskMachineUA")]
+    [InlineData(@"\OmenOverlay-sid-S-1-5-21-309768434-3986024526-2882471687-1001", "OmenOverlay")]
     public void Task_CleanName(string path, string expected) => Assert.Equal(expected, ScheduledTaskReader.CleanName(path));
 
     [Theory]
@@ -310,6 +349,31 @@ public class SystemHealthTests
 
         var many = StartupCheck.Evaluate(new StartupData(Enumerable.Range(0, 13).Select(i => Auto($"App{i}")).ToList(), [])).ToList();
         Assert.Equal(Severity.Suggestion, many.Single().Severity);
+    }
+
+    [Fact]
+    public void StartupCheck_MergesDuplicatesAndSkipsWindowsComponents()
+    {
+        AutostartEntry Auto(string n, string exe) => new(n, $"\"{exe}\" /background", exe, "Run", true);
+        ScheduledTaskInfo Task(string n, string exe) => new(@"\" + n, n, "HP Inc.", exe, true, false, null);
+        var data = new StartupData(
+        [
+            Auto("OneDrive", @"C:\Program Files\Microsoft OneDrive\OneDrive.exe"),
+            Auto("SecurityHealth", @"C:\Windows\system32\SecurityHealthSystray.exe"),
+            Auto("RtkAudUService", @"C:\Windows\System32\DriverStore\FileRepository\realtek\RtkAudUService64.exe"),
+        ],
+        [
+            Task("OneDrive Startup Task", @"C:\Program Files\Microsoft OneDrive\26.213.1101.0009\OneDriveLauncher.exe"),
+            Task("OmenOverlay", @"C:\Program Files\HP\Overlay\OverlayHelper.exe"),
+            Task("OmenOverlayCustomEvent", @"C:\Program Files\HP\Overlay\OverlayHelper.exe"),
+            Task("SystemOptimizer", @"C:\Program Files\HP\SystemOptimizer\SystemOptimizer.exe"),
+            Task("SystemOptimizerTemp", @"%TEMP%\HP\SystemOptimizerTemp\SystemOptimizer.exe"),
+        ]);
+
+        var f = StartupCheck.Evaluate(data).Single();
+        Assert.Equal("OneDrive, OmenOverlay (HP Inc.), SystemOptimizer (HP Inc.)", f.Subject);
+        Assert.StartsWith("3 programas", f.Title);
+        Assert.Contains("SecurityHealth, RtkAudUService", f.WhyItMatters);
     }
 
     // ------------------------------------------------------------ opciones y controladores
@@ -364,6 +428,58 @@ public class SystemHealthTests
 
         var three = new CrashHistory(Enumerable.Range(0, 3).Select(i => new BlueScreen(new DateTime(2026, 10, 1 + i), 0x9F, null)).ToList(), []);
         Assert.Equal(Severity.Critical, CrashCheck.Evaluate(three, []).Single().Severity);
+    }
+
+    [Fact]
+    public void GpuDriverCheck_SaysWhichGpuOnHybridLaptops()
+    {
+        var gpus = new[]
+        {
+            new GpuInfo("NVIDIA GeForce RTX 4050 Laptop GPU", "32.0.16.1714", null, new DateTime(2026, 9, 17)),
+            new GpuInfo("AMD Radeon(TM) Graphics", "32.0.11020.6003", null, new DateTime(2024, 8, 2)),
+        };
+        var f = GpuDriverCheck.Evaluate(gpus, Today).Single();
+        Assert.StartsWith("El controlador de la gráfica integrada es de hace", f.Title);
+        Assert.Equal("AMD Radeon(TM) Graphics (integrada)", f.Subject);
+        Assert.Contains("fabricante del equipo", f.HowToFix);
+    }
+
+    [Fact]
+    public void CrashCheck_HybridLaptop_NamesBothDriversAndTheOutdatedOne()
+    {
+        var history = new CrashHistory(
+        [
+            new BlueScreen(new DateTime(2026, 11, 25), 0x10E, null),
+            new BlueScreen(new DateTime(2026, 9, 30), 0x10E, null),
+        ], []);
+        var gpus = new[]
+        {
+            new GpuInfo("AMD Radeon(TM) Graphics", "32.0.11020.6003", null, new DateTime(2024, 8, 2)),
+            new GpuInfo("NVIDIA GeForce RTX 4050 Laptop GPU", "32.0.16.1714", null, new DateTime(2026, 9, 17)),
+        };
+
+        var f = CrashCheck.Evaluate(history, gpus).Single();
+
+        Assert.Equal(Severity.Warning, f.Severity);
+        // La dedicada va primero, y las dos llevan su controlador y fecha.
+        Assert.Contains("NVIDIA GeForce RTX 4050 Laptop GPU (dedicada), controlador 32.0.16.1714", f.HowToFix);
+        Assert.Contains("AMD Radeon(TM) Graphics (integrada), controlador 32.0.11020.6003", f.HowToFix);
+        Assert.Contains("Actualiza las dos", f.HowToFix); // las dos son anteriores al último pantallazo
+        Assert.Contains(f.Remedies!, r => r.Label == "Descargar el controlador de NVIDIA");
+        Assert.Contains(f.Remedies!, r => r.Label == "Descargar el controlador de AMD");
+
+        // Con la NVIDIA ya actualizada, solo se pide la AMD.
+        gpus[1] = gpus[1] with { DriverDate = new DateTime(2026, 12, 1) };
+        f = CrashCheck.Evaluate(history, gpus).Single();
+        Assert.Equal(Severity.Warning, f.Severity);
+        Assert.Contains("Actualiza la que tiene el controlador anterior al pantallazo: AMD Radeon(TM) Graphics", f.HowToFix);
+        Assert.Single(f.Remedies!, r => r.Label.StartsWith("Descargar"));
+
+        // Con las dos actualizadas, solo información.
+        gpus[0] = gpus[0] with { DriverDate = new DateTime(2026, 12, 2) };
+        f = CrashCheck.Evaluate(history, gpus).Single();
+        Assert.Equal(Severity.Info, f.Severity);
+        Assert.StartsWith("Los controladores de tus gráficas son posteriores", f.HowToFix);
     }
 
     [Fact]

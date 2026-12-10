@@ -48,6 +48,51 @@ public class SensorTests
     }
 
     [Fact]
+    public void KeySensors_PrefersTheDedicatedGpuEvenWhenIdle()
+    {
+        // Portátil con AMD integrada (con temperatura del regulador) y NVIDIA dedicada en reposo.
+        var snap = Snap(T0,
+            Gpu("AMD Radeon(TM) Graphics", "GPU VR SoC", SensorKind.Temperature, 42),
+            Gpu("AMD Radeon(TM) Graphics", "D3D 3D", SensorKind.Load, 3),
+            Gpu("NVIDIA GeForce RTX 4050 Laptop GPU", "GPU Core", SensorKind.Temperature, 43),
+            Gpu("NVIDIA GeForce RTX 4050 Laptop GPU", "GPU Hot Spot", SensorKind.Temperature, 49),
+            Gpu("NVIDIA GeForce RTX 4050 Laptop GPU", "GPU Core", SensorKind.Load, 0));
+        var k = KeySensors.From(snap);
+        Assert.Equal("NVIDIA GeForce RTX 4050 Laptop GPU", k.GpuTemp!.Device);
+        Assert.Equal(43, k.GpuTemp.Value);
+        Assert.Equal(49, k.GpuHotSpot!.Value);
+        Assert.Equal(0, k.GpuLoad!.Value);
+    }
+
+    [Theory]
+    [InlineData("NVIDIA GeForce RTX 4050 Laptop GPU", GpuKind.Dedicated)]
+    [InlineData("AMD Radeon RX 7800 XT", GpuKind.Dedicated)]
+    [InlineData("AMD Radeon(TM) RX 6600M", GpuKind.Dedicated)]
+    [InlineData("Intel(R) Arc(TM) A770 Graphics", GpuKind.Dedicated)]
+    [InlineData("AMD Radeon(TM) Graphics", GpuKind.Integrated)]
+    [InlineData("AMD Radeon 780M Graphics", GpuKind.Integrated)]
+    [InlineData("AMD Radeon(TM) Vega 8 Graphics", GpuKind.Integrated)]
+    [InlineData("Intel(R) UHD Graphics 770", GpuKind.Integrated)]
+    [InlineData("Intel(R) Iris(R) Xe Graphics", GpuKind.Integrated)]
+    [InlineData("Intel(R) Arc(TM) Graphics", GpuKind.Integrated)]
+    [InlineData("Microsoft Basic Display Adapter", GpuKind.Basic)]
+    [InlineData("Adaptador de pantalla básico de Microsoft", GpuKind.Basic)]
+    [InlineData("Matrox G200eR", GpuKind.Unknown)]
+    public void GpuKinds_ClassifyByName(string name, GpuKind expected) => Assert.Equal(expected, GpuKinds.Classify(name));
+
+    [Fact]
+    public void GpuKinds_PrimaryIsTheDedicatedOne()
+    {
+        GpuInfo G(string n) => new(n, "1.0", null);
+        Assert.Equal("NVIDIA GeForce RTX 4050 Laptop GPU",
+            GpuKinds.Primary([G("AMD Radeon(TM) Graphics"), G("NVIDIA GeForce RTX 4050 Laptop GPU")])!.Name);
+        Assert.Equal("Intel(R) UHD Graphics", GpuKinds.Primary([G("Microsoft Basic Display Adapter"), G("Intel(R) UHD Graphics")])!.Name);
+        Assert.Equal("AMD Radeon(TM) Graphics (integrada)",
+            GpuKinds.Describe(G("AMD Radeon(TM) Graphics"), [G("AMD Radeon(TM) Graphics"), G("NVIDIA GeForce RTX 4050")]));
+        Assert.Equal("AMD Radeon(TM) Graphics", GpuKinds.Describe(G("AMD Radeon(TM) Graphics"), [G("AMD Radeon(TM) Graphics")]));
+    }
+
+    [Fact]
     public void Analyze_NormalTemperatures_NoAlerts()
     {
         var snap = Snap(T0, Cpu("CPU Package", SensorKind.Temperature, 55), Gpu("RTX", "GPU Core", SensorKind.Temperature, 65));

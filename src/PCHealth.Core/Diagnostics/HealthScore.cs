@@ -12,6 +12,12 @@ public sealed record HealthScore(int Value, string Label)
     public const int MaxPenaltyPerCategory = 50;
 
     /// <summary>
+    /// Entre todas, las sugerencias restan como mucho esto: son mejoras, no problemas, y muchas pequeñas no deben
+    /// dejar en «Necesita atención» un equipo que funciona bien. La nota la marcan sobre todo los críticos y los avisos.
+    /// </summary>
+    public const int MaxSuggestionPenalty = 15;
+
+    /// <summary>
     /// Comprobaciones que restan menos que el resto. El Chromium de dentro de Discord, Spotify… depende de quien hace
     /// la aplicación: conviene saberlo y actualizarlas, pero el usuario no puede arreglar el motor y no debe hundir la nota.
     /// </summary>
@@ -32,8 +38,26 @@ public sealed record HealthScore(int Value, string Label)
 
     public static HealthScore Compute(IEnumerable<CheckOutcome> outcomes)
     {
-        var value = Math.Clamp(100 - Breakdown(outcomes).Sum(c => c.Applied), 0, 100);
+        var list = outcomes as IReadOnlyCollection<CheckOutcome> ?? outcomes.ToList();
+        var value = Math.Clamp(100 - Breakdown(list).Sum(c => c.Applied) + SuggestionRefund(list), 0, 100);
         return new HealthScore(value, LabelFor(value));
+    }
+
+    /// <summary>
+    /// Puntos que se devuelven porque las sugerencias, sumadas, pasan de <see cref="MaxSuggestionPenalty"/>.
+    /// Se cuenta lo que resta cada categoría ya con sus topes, tomando primero los críticos y avisos como parte de ese tope.
+    /// </summary>
+    public static int SuggestionRefund(IEnumerable<CheckOutcome> outcomes)
+    {
+        var suggestions = outcomes
+            .GroupBy(o => o.Category)
+            .Sum(g =>
+            {
+                var applied = Math.Min(MaxPenaltyPerCategory, g.Sum(PenaltyOf));
+                var serious = Math.Min(applied, g.Sum(SeriousPenaltyOf));
+                return applied - serious;
+            });
+        return Math.Max(0, suggestions - MaxSuggestionPenalty);
     }
 
     /// <summary>
@@ -61,6 +85,13 @@ public sealed record HealthScore(int Value, string Label)
     private static int PenaltyOf(CheckOutcome o)
     {
         var sum = o.Findings.Sum(f => PenaltyOf(f.Severity));
+        return MaxPenaltyPerCheck.TryGetValue(o.Id, out var cap) ? Math.Min(cap, sum) : sum;
+    }
+
+    /// <summary>Lo que resta una comprobación solo por sus críticos y avisos, con su tope.</summary>
+    private static int SeriousPenaltyOf(CheckOutcome o)
+    {
+        var sum = o.Findings.Where(f => f.Severity >= Severity.Warning).Sum(f => PenaltyOf(f.Severity));
         return MaxPenaltyPerCheck.TryGetValue(o.Id, out var cap) ? Math.Min(cap, sum) : sum;
     }
 

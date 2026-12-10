@@ -17,8 +17,10 @@ public sealed record KeySensors(SensorReading? CpuTemp, SensorReading? CpuLoad, 
     {
         var cpu = s.Readings.Where(r => r.DeviceKind == DeviceKind.Cpu).ToList();
         var gpus = s.Readings.Where(r => r.DeviceKind == DeviceKind.Gpu).GroupBy(r => r.Device).ToList();
-        // Con varias gráficas (integrada + dedicada) nos quedamos con la más cargada o, si no, la primera con temperatura.
-        var gpu = gpus.OrderByDescending(g => g.Any(r => r.Kind == SensorKind.Temperature))
+        // Con varias gráficas (integrada + dedicada) va primero la dedicada: es la de los juegos y la que se calienta.
+        // Después, la que tenga temperatura y, a igualdad, la más cargada.
+        var gpu = gpus.OrderBy(g => GpuKinds.Classify(g.Key) switch { GpuKind.Dedicated => 0, GpuKind.Unknown => 1, _ => 2 })
+            .ThenByDescending(g => g.Any(r => r.Kind == SensorKind.Temperature))
             .ThenByDescending(g => g.FirstOrDefault(r => r.Kind == SensorKind.Load && r.Name == "GPU Core")?.Value ?? 0)
             .FirstOrDefault()?.ToList() ?? [];
 

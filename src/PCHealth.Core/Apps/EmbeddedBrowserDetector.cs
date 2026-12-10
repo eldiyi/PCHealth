@@ -311,6 +311,14 @@ public sealed partial class EmbeddedBrowserDetector(BinaryVersionScanner version
     [GeneratedRegex(@"^\d+\.\d+\.\d+\.\d+$")]
     private static partial Regex ChromiumVersionLike();
 
+    /// <summary>Nombres de carpeta que necesitan el de la carpeta de arriba para saber qué aplicación son.</summary>
+    [GeneratedRegex(@"^(launcher|client|desktop|shell|ui|webui|browser|host|portal)$", RegexOptions.IgnoreCase)]
+    private static partial Regex GenericFolder();
+
+    /// <summary>Carpetas de programas generales, que no son el fabricante.</summary>
+    [GeneratedRegex(@"^(program files( \(x86\))?|programdata|appdata|users|[a-z]:)$", RegexOptions.IgnoreCase)]
+    private static partial Regex ProgramsFolder();
+
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
     private static partial Regex VdfPath();
 
@@ -333,7 +341,13 @@ public sealed partial class EmbeddedBrowserDetector(BinaryVersionScanner version
             var name = Path.GetFileName(current);
             if (name.Length == 0) return dir;
             if (!NoiseSegment().IsMatch(name) && !name.Equals("Packages", StringComparison.OrdinalIgnoreCase))
+            {
+                // «Launcher» o «Client» solos no dicen de quién son: «Epic Games\Launcher» → «Epic Games Launcher».
+                if (GenericFolder().IsMatch(name) && Path.GetFileName(Path.GetDirectoryName(current) ?? "") is { Length: > 0 } owner &&
+                    !NoiseSegment().IsMatch(owner) && !ProgramsFolder().IsMatch(owner))
+                    return $"{owner} {name}";
                 return char.ToUpper(name[0]) + name[1..];
+            }
             var parent = Path.GetDirectoryName(current);
             if (parent is null) return name;
             current = parent;

@@ -32,6 +32,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - **«¿Cómo se calcula la nota?»**: desglose por categoría («Así sale tu nota») y reglas.
   - Se parte de 100. Crítico −40, Aviso −15, Sugerencia −5, Información 0.
   - Cada categoría resta como mucho 50.
+  - Entre todas, las sugerencias restan como mucho 15: son mejoras, no problemas.
   - Topes por comprobación: aplicaciones con Chromium propio −8 como mucho; copias de seguridad −10 como mucho.
   - Los hallazgos dados por solucionados no cuentan.
 - Comprobaciones:
@@ -41,9 +42,9 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
   | Almacenamiento | TRIM, configuración, enlace PCIe por debajo de su velocidad |
   | Memoria | XMP/EXPO desactivado, canales de RAM |
   | Espacio | Espacio libre, basura conocida |
-  | Arranque | Tiempo de arranque y culpables, programas al iniciar sesión, tareas programadas frecuentes |
-  | Aplicaciones | Chromium/Electron incrustado y desactualizado, runtimes sin soporte o repetidos, aplicaciones que fallan |
-  | Sistema | Pantallazos azules (código explicado), errores WHEA, batería, controlador de la gráfica, opciones de Windows |
+  | Arranque | Tiempo de arranque y culpables, programas al iniciar sesión (sin duplicados ni componentes de Windows), tareas programadas frecuentes |
+  | Aplicaciones | Chromium/Electron incrustado y desactualizado, runtimes sin soporte o repetidos (.NET sin soporte solo informa), aplicaciones que fallan |
+  | Sistema | Pantallazos azules (código explicado), apagados bruscos (aparte los de suspensión o hibernación), errores WHEA, batería, controlador de la gráfica, opciones de Windows |
   | Seguridad | Windows Update y reinicios pendientes, antivirus y firewall, **copias de seguridad** (OneDrive, Historial de archivos, puntos de restauración) |
 
 ### Salud del hardware
@@ -52,7 +53,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Anillo de vida del disco, evolución de cada volumen y filtro «solo importantes».
 
 ### Sensores
-- Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos.
+- Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos. Con dos gráficas, las tarjetas principales muestran la dedicada.
 - Avisos de temperatura alta, limitación térmica y ventilador parado.
 - Controlador PawnIO (firmado, se instala aparte). PCHealth no usa WinRing0; sin controlador oculta los valores que serían inventados.
 
@@ -146,6 +147,13 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 ### En curso
 - Números y fechas siempre en formato español («23,0 GB») aunque Windows esté en otro idioma.
 - Pruebas estables en GitHub Actions (servidor en inglés y más lento).
+- Nota más justa: entre todas, las sugerencias restan como mucho 15 («Tope de sugerencias» en «Así sale tu nota»).
+- Programas al iniciar sesión: se juntan las entradas del mismo programa (tareas por usuario de HP, OneDrive y su lanzador…) y no se cuentan los componentes de Windows y controladores.
+- Los apagados mientras el equipo estaba suspendido o hibernando se cuentan aparte, como información o sugerencia, y no como aviso.
+- Las versiones de .NET sin soporte se agrupan por versión y solo informan: las instalan los programas y quitarlas puede romperlos.
+- Navegadores escondidos: nombres más claros para carpetas genéricas («Epic Games Launcher» en vez de «Launcher»).
+- Equipos con gráfica integrada y dedicada: los pantallazos azules de la gráfica nombran los controladores de las dos, dicen cuál falta por actualizar y ofrecen la descarga de cada fabricante; el aviso de controlador antiguo dice de qué gráfica es; Sensores muestra la dedicada.
+- Servicio: dependencias actualizadas a la 11.0.1 (corrige una vulnerabilidad de System.Text.Json).
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.
