@@ -124,6 +124,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Cuándo terminó la última revisión del equipo (para las revisiones desde la bandeja).</summary>
     public DateTime? LastRefresh { get; private set; }
 
+    /// <summary>Atajos Ctrl+1 … Ctrl+7: salta a la pestaña con ese número (empezando en 1).</summary>
+    [RelayCommand]
+    private void SelectTab(string? number)
+    {
+        if (int.TryParse(number, out var n) && n >= 1 && n <= SettingsTab) SelectedTab = n - 1;
+    }
+
     [RelayCommand]
     private void OpenSettings()
     {

@@ -34,7 +34,7 @@ public sealed record DuplicateGroupRow(string Header, string Detail, IReadOnlyLi
 /// <summary>Una ubicación de basura conocida (o una carpeta node_modules) con lo que ocupa.</summary>
 /// <param name="Folders">Lo que vaciaría (o borraría) el modo de acciones; vacío si no se limpia desde aquí.</param>
 /// <param name="Node">La carpeta node_modules en el árbol analizado, para quitarla al borrarla.</param>
-public sealed record JunkRow(string Name, string Category, string SizeText, string SafetyText, Brush SafetyBrush,
+public sealed record JunkRow(string Name, string Category, string SizeText, string SafetyText, CleanupSafety Safety,
     string Description, string HowTo, string Path, string Detail,
     IReadOnlyList<string> Folders, bool DeleteWholeFolder = false, FsNode? Node = null, bool OpensWindowsCleanup = false)
 {
@@ -199,7 +199,7 @@ public sealed partial class SpaceViewModel
             // Lo que es del sistema solo se vacía desde aquí siendo administrador; si no, lo hace Windows.
             var admin = PCHealth.Core.Smart.SmartReader.IsAdministrator();
             _junkRows = items.Select(i => new JunkRow(i.Location.Name, i.Location.Category, ByteSize.Format((ulong)i.Bytes),
-                SafetyLabel(i.Location.Safety), SafetyBrush(i.Location.Safety), i.Location.Description, i.Location.HowTo,
+                SafetyLabel(i.Location.Safety), i.Location.Safety, i.Location.Description, i.Location.HowTo,
                 i.Paths[0], $"{i.Files:N0} archivos · {i.PathText}",
                 i.Location.Safety == CleanupSafety.Safe && (admin || !i.Location.NeedsAdmin)
                     ? i.Paths.Select(p => Environment.ExpandEnvironmentVariables(p)).Where(Directory.Exists).ToList()
@@ -223,7 +223,7 @@ public sealed partial class SpaceViewModel
             ? []
             : KnownLocations.FindNodeModules(_scanRoot, 50L << 20).Take(20).Select(n => new JunkRow(
                 $"node_modules de {n.Parent?.Name}", KnownLocations.Development, ByteSize.Format((ulong)n.Size),
-                SafetyLabel(CleanupSafety.Safe), SafetyBrush(CleanupSafety.Safe),
+                SafetyLabel(CleanupSafety.Safe), CleanupSafety.Safe,
                 "Dependencias de un proyecto de Node.js. Si no estás trabajando en él, sobran.",
                 "Borra la carpeta; «npm install» la vuelve a crear cuando la necesites.",
                 n.FullPath, $"{n.FileCount:N0} archivos · {n.FullPath}", [n.FullPath], DeleteWholeFolder: true, Node: n)).ToList();
@@ -242,20 +242,6 @@ public sealed partial class SpaceViewModel
         CleanupSafety.Review => "Revisar antes",
         _ => "Desde Windows o el programa",
     };
-
-    private static Brush SafetyBrush(CleanupSafety s) => s switch
-    {
-        CleanupSafety.Safe => Frozen("#1E8E3E"),
-        CleanupSafety.Review => Frozen("#B26A00"),
-        _ => Frozen("#5B6B80"),
-    };
-
-    private static Brush Frozen(string hex)
-    {
-        var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        b.Freeze();
-        return b;
-    }
 
     // ================================================================= modo de acciones
 

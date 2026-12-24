@@ -23,6 +23,29 @@ Algunas pruebas necesitan activar el **Modo de acciones** (casilla arriba a la d
 
 ---
 
+## Fase 7: accesibilidad
+
+### Solo con el teclado
+- [ ] Sin tocar el ratón, pulsa Tab varias veces: un marco de color enseña siempre dónde estás (pestañas, botones, enlaces, casillas).
+- [ ] Ctrl + 1 a Ctrl + 7 cambian de pestaña (también con el teclado numérico). Ctrl + , abre Ajustes. F5 vuelve a revisar el equipo.
+- [ ] Con Espacio se pulsa el botón o se marca la casilla en la que estás.
+
+### Narrador
+- [ ] Activa el Narrador (Ctrl + Windows + Enter) y recorre la ventana con Tab: los botones de solo icono (engranaje, abrir carpeta), las listas de Ajustes y las casillas dicen qué son.
+- [ ] Pulsa «Volver a analizar» en Diagnóstico o analiza un disco en Espacio: el Narrador lee solo el mensaje de estado cuando cambia, sin tener que ir a él.
+- [ ] Apaga el Narrador con Ctrl + Windows + Enter.
+
+### Alto contraste
+- [ ] Con PCHealth abierta, ve a Configuración › Accesibilidad › Temas de contraste y elige «Acuático»: la ventana cambia al momento a fondo negro con texto blanco y enlaces de color. Se lee todo y se ve el marco del teclado.
+- [ ] Prueba también «Desierto» (contraste claro). Vuelve a «Ninguno»: PCHealth vuelve a su tema normal sin cerrarla.
+- [ ] En Ajustes › Apariencia, con el contraste activado aparece una nota que lo explica.
+
+### Tamaño del texto
+- [ ] En Ajustes › Apariencia, cambia «Tamaño del texto» a Grande y a Muy grande: todo crece al momento y nada se corta (prueba Resumen, Diagnóstico y Espacio en disco).
+- [ ] Déjalo en «Como Windows» y cambia Configuración › Accesibilidad › Tamaño del texto a 130 %: PCHealth crece igual sin reiniciarla. La nota de Ajustes dice el porcentaje de Windows. Vuelve a dejarlo como estaba.
+
+---
+
 ## Fase 6: bandeja y ajustes
 
 ### Pantalla de ajustes

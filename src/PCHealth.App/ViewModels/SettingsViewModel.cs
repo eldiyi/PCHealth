@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PCHealth.Core.Accessibility;
 using PCHealth.Core.Actions;
 using PCHealth.Core.Service;
 using PCHealth.Core.Startup;
@@ -17,6 +18,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     public static IReadOnlyList<string> ThemeOptions { get; } = ["Como Windows", "Claro", "Oscuro"];
     public static IReadOnlyList<string> LightModeOptions { get; } = ["Automático (según el equipo)", "Activado", "Desactivado"];
+    public static IReadOnlyList<string> TextSizeOptions { get; } = TextScale.Options.Select(o => o.Label).ToList();
 
     private bool _loading;
 
@@ -27,6 +29,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _checkForUpdates = true;
     [ObservableProperty] private int _themeIndex;
     [ObservableProperty] private int _lightModeIndex;
+    [ObservableProperty] private int _textSizeIndex;
+    [ObservableProperty] private string _textSizeNote = "";
+    [ObservableProperty] private bool _highContrast;
     [ObservableProperty] private string? _message;
 
     /// <summary>El modo ligero se decide al abrir: cambiarlo se nota la próxima vez.</summary>
@@ -62,6 +67,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             CheckForUpdates = s.CheckForUpdates;
             ThemeIndex = s.Theme switch { "claro" => 1, "oscuro" => 2, _ => 0 };
             LightModeIndex = s.LightMode switch { "si" => 1, "no" => 2, _ => 0 };
+            TextSizeIndex = TextScale.IndexOf(s.TextSize);
+            UpdateTextSizeNote();
+            HighContrast = Theme.ThemeManager.IsHighContrast;
             try
             {
                 StartWithWindows = WindowsStartup.IsEnabled(WindowsStartup.CurrentUser);
@@ -102,6 +110,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         var name = value switch { 1 => "claro", 2 => "oscuro", _ => null };
         Save(s => s with { Theme = name });
         if (!_loading) Theme.ThemeManager.Set(Theme.ThemeManager.Parse(name));
+    }
+
+    partial void OnTextSizeIndexChanged(int value)
+    {
+        var setting = TextScale.Options[Math.Clamp(value, 0, TextScale.Options.Count - 1)].Setting;
+        Save(s => s with { TextSize = setting });
+        if (!_loading) Theme.TextScaleManager.Set(setting);
+        UpdateTextSizeNote();
+    }
+
+    private void UpdateTextSizeNote()
+    {
+        var windows = TextScale.ReadWindowsPercent();
+        TextSizeNote = TextSizeIndex == 0
+            ? $"Agranda texto, botones e iconos a la vez. Ahora Windows lo tiene al {windows} % (Configuración › Accesibilidad › Tamaño del texto)."
+            : "Agranda texto, botones e iconos a la vez. Elige «Como Windows» para usar el tamaño de Configuración › Accesibilidad › Tamaño del texto.";
     }
 
     partial void OnLightModeIndexChanged(int value) => Save(s => s with { LightMode = value switch { 1 => "si", 2 => "no", _ => null } });

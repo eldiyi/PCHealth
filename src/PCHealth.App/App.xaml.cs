@@ -15,7 +15,8 @@ public partial class App : Application
     ///   --escanear ruta         lanza el análisis de espacio al arrancar
     ///   --subpestana archivos|duplicados|basura   abre esa subpestaña de Espacio y la ejecuta
     ///   --subpestana red [--probar]   con --pestana sensores: abre «Red e Internet» (y lanza la prueba de conexión)
-    ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows)
+    ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows); «contraste» enseña el contraste alto
+    ///   --texto 100|115|130           fuerza el tamaño del texto (por defecto, el de Ajustes o el de Windows)
     ///   --informe ruta.html|ruta.md   guarda el informe al terminar el análisis
     ///   --ligero si|no          fuerza el modo ligero (por defecto, según la memoria y el disco del equipo)
     ///   --bandeja               arranca escondida en la bandeja (así se abre con Windows)
@@ -55,6 +56,7 @@ public partial class App : Application
 
         var settings = PCHealth.Core.Actions.AppSettings.Load();
         Theme.ThemeManager.Initialize(Theme.ThemeManager.Parse(Arg("--tema") ?? settings.Theme));
+        Theme.TextScaleManager.Initialize(Arg("--texto") ?? settings.TextSize);
 
         Light = (Arg("--ligero") ?? settings.LightMode)?.ToLowerInvariant() switch
         {

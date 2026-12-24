@@ -12,8 +12,20 @@
 
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <local:NotConverter x:Key="Not"/>
+        <local:TextOnConverter x:Key="TextOn"/>
         <local:NotVisibilityConverter x:Key="NotVis"/>
         <local:AllTrueToVisibilityConverter x:Key="AllTrueToVis"/>
+
+        <!-- Marco del foco con el teclado (Tab): solo aparece al moverse con el teclado, nunca con el ratón. -->
+        <Style x:Key="FocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-2" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource AccentBrush}" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
@@ -86,7 +98,7 @@
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
             <Setter Property="Background" Value="{DynamicResource AccentFillBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentFillBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
@@ -101,7 +113,7 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
                                         <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentFillBrush}" Margin="0,0,10,0">
-                                            <TextBlock Text="&#xE95E;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="White"
+                                            <TextBlock Text="&#xE95E;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource OnAccentBrush}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <TextBlock Text="PCHealth" Foreground="{DynamicResource HeaderSelectedBrush}" FontSize="18"
@@ -141,6 +153,7 @@
         <!-- El icono de cada pestaña va en su Tag (un carácter de Segoe Fluent Icons). -->
         <Style TargetType="TabItem">
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -189,7 +202,7 @@
                                 <Border x:Name="Box" CornerRadius="5" BorderThickness="1.5"
                                         BorderBrush="{DynamicResource MutedBrush}" Background="{DynamicResource InputBrush}"/>
                                 <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"
-                                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+                                           Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
                             </Grid>
                             <ContentPresenter x:Name="Text" Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -247,6 +260,7 @@
         <!-- Botón que parece un enlace -->
         <Style x:Key="LinkButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -267,6 +281,7 @@
         <!-- Subpestañas dentro de una tarjeta (fondo claro) -->
         <Style x:Key="SubTab" TargetType="TabItem">
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
