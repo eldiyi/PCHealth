@@ -34,6 +34,9 @@ public sealed record AppSettings
     /// <summary>Modo ligero: <c>si</c>, <c>no</c> o nada (según la memoria y el disco). <c>--ligero</c> manda sobre esto.</summary>
     public string? LightMode { get; init; }
 
+    /// <summary>Tamaño del texto en % (<c>100</c>, <c>115</c>, <c>130</c>) o nada (el de Windows).</summary>
+    public string? TextSize { get; init; }
+
     /// <summary>Avisos dados por solucionados con «Ya lo he solucionado» (ver <see cref="Diagnostics.RemedyKind.Dismiss"/>).</summary>
     public IReadOnlyList<string> DismissedFindings { get; init; } = [];
 

@@ -34,7 +34,13 @@ Si cambian las reglas de la nota (penalizaciones o topes), actualiza también lo
   Los botones dicen lo que hacen («Actualizar 3 seleccionadas»), sin flechas «→» decorativas.
 - Colores y estilos desde `Theme/Light.xaml`, `Theme/Dark.xaml` y `App.xaml` (`AccentBrush`, `GoodBrush`,
   `Card`, `Caption`, `Metric`, `PrimaryButton`, `FlatButton`, `LinkButton`…). Nada de colores fijos en el XAML.
-  Acento petróleo `#0D6B73` (oscuro `#5CC3C9`); bueno `#2A8A5E`, precaución `#C78C0C`, malo `#C4473F`.
+  Acento petróleo `#0D6B73` (oscuro `#5CC3C9`). Los colores de estado de los indicadores (bueno `#24805A`,
+  precaución `#B67F0A`, malo `#C4473F`, sin dato `#7C878E`) están en `PCHealth.Core.Accessibility.StatusColors`.
+- Contraste: texto al menos 4,5:1 sobre su fondo y gráficos o colores de estado 3:1; `AccessibilityTests` lo comprueba
+  en los dos temas. Texto sobre el acento: `OnAccentBrush`; sobre un color de estado: el conversor `TextOn`.
+  Cada color nuevo de los temas necesita su papel en `HighContrastPalette` (alto contraste de Windows).
+- Botones de solo icono, listas y casillas sin texto llevan `AutomationProperties.Name`; los mensajes de estado,
+  `controls:LiveRegion.Announce="True"` para que el Narrador los lea.
 - Tarjetas con radio 12, botones con radio 8. Números con el estilo `Metric` (cifras tabulares).
 
 ## Compilar, probar y comprobar

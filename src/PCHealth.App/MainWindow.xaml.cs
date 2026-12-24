@@ -213,10 +213,16 @@ public partial class MainWindow : Window
 
         var content = (FrameworkElement)Content;
         var dpi = VisualTreeHelper.GetDpi(this);
+        // Con el texto agrandado el contenido lleva una LayoutTransform: se pinta a su tamaño en pantalla.
+        var scale = Theme.TextScaleManager.Scale;
+        var size = new Size(content.ActualWidth * scale, content.ActualHeight * scale);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.Fill }, null, new Rect(size));
         var bmp = new RenderTargetBitmap(
-            (int)(content.ActualWidth * dpi.DpiScaleX), (int)(content.ActualHeight * dpi.DpiScaleY),
+            (int)(size.Width * dpi.DpiScaleX), (int)(size.Height * dpi.DpiScaleY),
             dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        bmp.Render(content);
+        bmp.Render(visual);
 
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bmp));

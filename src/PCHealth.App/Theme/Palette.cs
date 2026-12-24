@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using PCHealth.Core.Accessibility;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Models;
 using PCHealth.Core.Smart;
@@ -8,13 +9,16 @@ namespace PCHealth.App.Theme;
 /// <summary>Colores compartidos por toda la interfaz. Todos los pinceles se congelan (Freeze) para rendimiento.</summary>
 public static class Palette
 {
-    public static readonly Color Good = Color.FromRgb(0x2A, 0x8A, 0x5E);
-    public static readonly Color Caution = Color.FromRgb(0xC7, 0x8C, 0x0C);
-    public static readonly Color Bad = Color.FromRgb(0xC4, 0x47, 0x3F);
-    public static readonly Color Unknown = Color.FromRgb(0x87, 0x93, 0x9A);
+    // Los valores están en PCHealth.Core (StatusColors), donde las pruebas comprueban su contraste.
+    public static readonly Color Good = Hex(StatusColors.Good);
+    public static readonly Color Caution = Hex(StatusColors.Caution);
+    public static readonly Color Bad = Hex(StatusColors.Bad);
+    public static readonly Color Unknown = Hex(StatusColors.Unknown);
 
     /// <summary>Verde petróleo de la marca, en un tono que se lee en los dos temas (sugerencias, uso normal).</summary>
-    public static readonly Color Accent = Color.FromRgb(0x16, 0x80, 0x8A);
+    public static readonly Color Accent = Hex(StatusColors.Accent);
+
+    public static Color Hex(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
     /// <summary>Colores para las extensiones más pesadas en el treemap (paleta Tableau 10 ampliada).</summary>
     public static readonly Color[] Extensions =

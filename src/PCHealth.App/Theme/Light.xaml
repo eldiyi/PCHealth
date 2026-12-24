@@ -16,7 +16,7 @@
     <SolidColorBrush x:Key="WarnBgBrush" Color="#FBF3E1"/> <!-- Avisos: fondo -->
     <SolidColorBrush x:Key="WarnLineBrush" Color="#E9CF8F"/> <!-- Avisos: borde -->
     <SolidColorBrush x:Key="WarnTextBrush" Color="#6B4E00"/> <!-- Avisos: texto -->
-    <SolidColorBrush x:Key="TreemapBgBrush" Color="#7C8A90"/> <!-- Fondo del mapa -->
+    <SolidColorBrush x:Key="TreemapBgBrush" Color="#66737A"/> <!-- Fondo del mapa -->
     <SolidColorBrush x:Key="SkeletonBrush" Color="#E6EBEA"/> <!-- Tarjetas de carga -->
     <SolidColorBrush x:Key="InputBrush" Color="#FFFFFF"/> <!-- Cajas de texto y desplegables -->
     <SolidColorBrush x:Key="HeaderSelectedBrush" Color="#18262E"/> <!-- Pestaña seleccionada y logotipo -->
@@ -25,5 +25,6 @@
     <SolidColorBrush x:Key="HoverOverlayBrush" Color="#0A0D2A30"/> <!-- Capa al pasar el ratón por un botón -->
     <SolidColorBrush x:Key="PressedOverlayBrush" Color="#160D2A30"/> <!-- Capa al pulsar un botón -->
     <SolidColorBrush x:Key="RowHoverBrush" Color="#F4F7F6"/> <!-- Fila de tabla bajo el ratón -->
-    <SolidColorBrush x:Key="GoodBrush" Color="#24835A"/> <!-- Estado correcto (texto e iconos) -->
+    <SolidColorBrush x:Key="GoodBrush" Color="#1F7A53"/> <!-- Estado correcto (texto e iconos) -->
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/> <!-- Texto e iconos sobre el acento relleno -->
 </ResourceDictionary>

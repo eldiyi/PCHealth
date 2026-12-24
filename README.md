@@ -116,6 +116,15 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 ### Ajustes
 - Se abren con el engranaje de arriba a la derecha o desde el menú del icono de la bandeja. Se guardan al momento en `%LOCALAPPDATA%\PCHealth\ajustes.json`.
 - Al encender el equipo (arrancar con Windows), al cerrar la ventana (seguir en la bandeja), avisos (notificaciones y versión nueva), tema (como Windows, claro u oscuro, cambia al momento), modo ligero (automático, activado o desactivado, la próxima vez que se abra), servicio en segundo plano (estado y botón para instalarlo o ponerlo en marcha) y «Abrir la carpeta de datos».
+- **Tamaño del texto**: como Windows (Configuración › Accesibilidad › Tamaño del texto), normal, grande (115 %) o muy grande (130 %). Agranda texto, botones e iconos a la vez y cambia al momento.
+- Tarjeta **Teclado** con los atajos.
+
+### Accesibilidad
+- **Contraste legible**: las pruebas comprueban que cada texto tiene al menos 4,5:1 sobre su fondo y los colores de estado (bien, precaución, mal) al menos 3:1, en los dos temas. El texto sobre un color de estado se elige blanco u oscuro según cuál se lea mejor.
+- **Alto contraste de Windows**: con un tema de contraste activado, PCHealth usa sus colores (fondo, texto, enlaces, selección) y cambia al momento si se activa o desactiva. Para verlo sin tocar Windows: `PCHealth.App.exe --tema contraste`.
+- **Teclado**: un marco de color enseña dónde estás al moverte con Tab. Ctrl + 1 a 7 van a cada pestaña, F5 vuelve a revisar el equipo y Ctrl + , abre los ajustes.
+- **Narrador y lectores de pantalla**: los botones de solo icono, las listas desplegables y las casillas tienen nombre, y los mensajes de estado («Analizando…», «Hecho») se leen solos al cambiar.
+- `PCHealth.App.exe --texto 100|115|130` fuerza el tamaño del texto (para pruebas y capturas).
 
 ### Consumo de recursos
 - Pensada para equipos modestos: el análisis de la basura conocida y la búsqueda de apps con Chromium corren con prioridad baja de CPU y disco, para no frenar lo que estés haciendo.
@@ -214,6 +223,11 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Ajustes (engranaje arriba a la derecha y en el menú de la bandeja): arrancar con Windows en la bandeja, seguir en la bandeja al cerrar, avisos, tema, modo ligero, servicio y carpeta de datos.
 - Bandeja: con la ventana cerrada en la bandeja, vuelve a revisar el equipo cada 12 horas y avisa de lo que empeore; solo una PCHealth abierta a la vez.
 - Servicio en segundo plano: se instala o se pone en marcha desde Ajustes, sin abrir una consola (también lo usa `pchealth servicio instalar`).
+- Accesibilidad: textos y colores de estado con contraste suficiente en los dos temas (lo comprueban las pruebas); verde y ámbar algo más oscuros para leerse mejor.
+- Accesibilidad: respeta el alto contraste de Windows y cambia al momento al activarlo.
+- Accesibilidad: marco de foco visible con el teclado y atajos Ctrl + 1 a 7 (pestañas), F5 (volver a revisar) y Ctrl + , (ajustes); tarjeta «Teclado» en Ajustes.
+- Accesibilidad: el Narrador lee el nombre de los botones de icono, listas y casillas, y anuncia los mensajes de estado.
+- Ajustes: «Tamaño del texto», que sigue el de Windows o se fija en normal, grande o muy grande.
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

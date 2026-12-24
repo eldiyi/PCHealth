@@ -1,16 +1,20 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Microsoft.Win32;
+using PCHealth.Core.Accessibility;
 
 namespace PCHealth.App.Theme;
 
-public enum AppTheme { System, Light, Dark }
+/// <summary><see cref="ContrastPreview"/> enseña los colores de contraste alto sin ponerlo en Windows (solo --tema contraste).</summary>
+public enum AppTheme { System, Light, Dark, ContrastPreview }
 
 /// <summary>
 /// Tema claro u oscuro. Por defecto sigue al de Windows y cambia en vivo cuando el usuario lo cambia.
 /// Los colores propios van en Theme/Light.xaml y Theme/Dark.xaml (mismas claves, DynamicResource);
-/// los controles estándar los pinta el tema Fluent de WPF.
+/// los controles estándar los pinta el tema Fluent de WPF. Con un tema de contraste alto de Windows se usan
+/// sus colores en su lugar (ver <see cref="HighContrastPalette"/>), elija lo que elija el usuario en Ajustes.
 /// </summary>
 public static class ThemeManager
 {
@@ -19,6 +23,9 @@ public static class ThemeManager
 
     public static bool IsDark { get; private set; }
 
+    /// <summary>¿Se están usando los colores de contraste alto?</summary>
+    public static bool IsHighContrast { get; private set; }
+
     public static event EventHandler? Changed;
 
     public static void Initialize(AppTheme theme)
@@ -26,7 +33,8 @@ public static class ThemeManager
         _requested = theme;
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
-            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color && _requested == AppTheme.System)
+            // El contraste alto se sigue siempre; el claro u oscuro de Windows, solo si no se ha elegido otro.
+            if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.Accessibility)
                 Application.Current.Dispatcher.BeginInvoke(Apply);
         };
         Apply();
@@ -44,6 +52,7 @@ public static class ThemeManager
     {
         "claro" or "light" => AppTheme.Light,
         "oscuro" or "dark" => AppTheme.Dark,
+        "contraste" => AppTheme.ContrastPreview,
         _ => AppTheme.System,
     };
 
@@ -56,14 +65,17 @@ public static class ThemeManager
 
     private static void Apply()
     {
-        var dark = _requested switch
+        var contrast = SystemParameters.HighContrast || _requested == AppTheme.ContrastPreview;
+        var dark = contrast ? Luminance(Role(ContrastRole.Window)) < 0.5 : _requested switch
         {
             AppTheme.Dark => true,
             AppTheme.Light => false,
             _ => SystemPrefersDark(),
         };
-        if (_current is not null && dark == IsDark) return;
+        // Con contraste alto se rehace siempre: el usuario puede haber cambiado sus colores.
+        if (_current is not null && dark == IsDark && !contrast && !IsHighContrast) return;
         IsDark = dark;
+        IsHighContrast = contrast;
 
         var app = Application.Current;
 #pragma warning disable WPF0001 // ThemeMode (Fluent) sigue marcado como experimental
@@ -71,7 +83,9 @@ public static class ThemeManager
 #pragma warning restore WPF0001
 
         // Nuestros colores van al final para ganar a los del tema Fluent con las mismas claves.
-        var dict = new ResourceDictionary { Source = new Uri($"pack://application:,,,/Theme/{(dark ? "Dark" : "Light")}.xaml") };
+        var dict = contrast
+            ? HighContrastDictionary()
+            : new ResourceDictionary { Source = new Uri($"pack://application:,,,/Theme/{(dark ? "Dark" : "Light")}.xaml") };
         if (_current is not null) app.Resources.MergedDictionaries.Remove(_current);
         app.Resources.MergedDictionaries.Add(dict);
         _current = dict;
@@ -79,6 +93,38 @@ public static class ThemeManager
         foreach (Window w in app.Windows) ApplyFrame(w);
         Changed?.Invoke(null, EventArgs.Empty);
     }
+
+    private static ResourceDictionary HighContrastDictionary()
+    {
+        var dict = new ResourceDictionary();
+        foreach (var (key, role) in HighContrastPalette.Roles)
+        {
+            var brush = new SolidColorBrush(Role(role));
+            brush.Freeze();
+            dict[key] = brush;
+        }
+        return dict;
+    }
+
+    /// <summary>Color de Windows para ese papel; en la vista previa, los del tema «Acuático».</summary>
+    private static Color Role(ContrastRole role)
+    {
+        if (!SystemParameters.HighContrast)
+            return (Color)ColorConverter.ConvertFromString(HighContrastPalette.Aquatic[role]);
+        return role switch
+        {
+            ContrastRole.Window => SystemColors.WindowColor,
+            ContrastRole.WindowText => SystemColors.WindowTextColor,
+            ContrastRole.GrayText => SystemColors.GrayTextColor,
+            ContrastRole.HotTrack => SystemColors.HotTrackColor,
+            ContrastRole.Highlight => SystemColors.HighlightColor,
+            ContrastRole.HighlightText => SystemColors.HighlightTextColor,
+            _ => Colors.Transparent,
+        };
+    }
+
+    private static double Luminance(Color c) =>
+        ColorContrast.Luminance(new ColorContrast.Rgb(c.R, c.G, c.B));
 
     /// <summary>Barra de título oscura o clara y fondo Mica (Windows 11; en Windows 10 no hace nada).</summary>
     public static void ApplyFrame(Window window)
