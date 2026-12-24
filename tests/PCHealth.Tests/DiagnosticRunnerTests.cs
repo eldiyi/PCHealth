@@ -48,14 +48,15 @@ public class DiagnosticRunnerTests
             new FakeCheck("throws", _ => throw new InvalidOperationException("boom")),
             new FakeCheck("hangs", async ct => { await Task.Delay(Timeout.Infinite, ct); return []; }),
             // Ignora el token: el runner no debe esperarla más allá del límite.
-            new FakeCheck("stubborn", _ => { Thread.Sleep(8000); return Task.FromResult<IReadOnlyList<Finding>>([]); }),
+            new FakeCheck("stubborn", _ => { Thread.Sleep(30_000); return Task.FromResult<IReadOnlyList<Finding>>([]); }),
         };
 
         var started = DateTime.UtcNow;
-        // Límite holgado: en un servidor de CI lento, hasta lanzar la comprobación que falla puede tardar más de 300 ms.
-        var report = await new DiagnosticRunner(checks, TimeSpan.FromSeconds(2)).RunAsync(Context());
+        // Límite holgado: en un servidor de CI saturado (las demás pruebas van en paralelo), hasta lanzar una
+        // comprobación puede tardar varios segundos. Lo que importa es que no se espera a la que ignora el token (30 s).
+        var report = await new DiagnosticRunner(checks, TimeSpan.FromSeconds(6)).RunAsync(Context());
 
-        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(6));
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(20));
         var byId = report.Outcomes.ToDictionary(o => o.Id);
         Assert.Equal(CheckStatus.Passed, byId["ok"].Status);
         Assert.Equal(CheckStatus.HasFindings, byId["findings"].Status);
