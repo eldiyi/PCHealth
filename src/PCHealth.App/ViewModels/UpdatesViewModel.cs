@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCHealth.Core.Actions;
 using PCHealth.Core.Apps;
+using PCHealth.Core.Formatting;
 
 namespace PCHealth.App.ViewModels;
 
@@ -106,6 +107,53 @@ public sealed partial class UpdatesViewModel : ObservableObject
                                  "Se consulta winget, el gestor de paquetes de Windows; buscar no instala nada.";
 
     [ObservableProperty] private DateTime? _checkedAt;
+
+    // ---------------------------------------------------------------- restos tras desinstalar
+
+    /// <summary>Carpetas que ha dejado el último programa desinstalado.</summary>
+    public ObservableCollection<Leftover> Leftovers { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLeftovers))]
+    private string? _leftoversText;
+
+    public bool HasLeftovers => LeftoversText is not null;
+    private string _leftoversProgram = "";
+
+    /// <summary>Tras desinstalar: busca lo que el programa ha dejado en el disco y lo ofrece para la Papelera.</summary>
+    private async Task LookForLeftoversAsync(InstalledProgram program)
+    {
+        IReadOnlyList<Leftover> found;
+        try { found = await Task.Run(() => UninstallLeftovers.Find(program)); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { return; }
+        Leftovers.Clear();
+        foreach (var l in found) Leftovers.Add(l);
+        _leftoversProgram = program.Name;
+        LeftoversText = found.Count == 0 ? null :
+            $"{program.Name} ha dejado {(found.Count == 1 ? "una carpeta" : $"{found.Count} carpetas")} en el disco " +
+            $"({ByteSize.Format((ulong)found.Sum(l => l.Bytes))}): ajustes y archivos que ya no usa ningún programa.";
+    }
+
+    [RelayCommand]
+    private async Task RemoveLeftoversAsync()
+    {
+        if (Leftovers.Count == 0) return;
+        var plan = UninstallLeftovers.Plan(_leftoversProgram, Leftovers.ToList());
+        if (await Actions.RunAsync(plan, () => RecycleBin.Execute(plan, Actions.Log)) is not { } result) return;
+        LeftoversText = null;
+        Leftovers.Clear();
+        StatusText = result.Ok
+            ? $"Los restos de {_leftoversProgram} están en la Papelera."
+            : $"Algunas carpetas no se han podido mover (puede que haga falta ser administrador o que algo las esté usando): " +
+              $"{result.Errors.FirstOrDefault()}";
+    }
+
+    [RelayCommand]
+    private void DismissLeftovers()
+    {
+        LeftoversText = null;
+        Leftovers.Clear();
+    }
 
     public bool HasItems => Items.Count > 0;
     public int SelectedCount => Items.Count(i => i.IsSelected);
@@ -240,6 +288,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             Items.Remove(row);
             NotifyCounts();
             StatusText = $"{program.Name} se ha desinstalado.";
+            await LookForLeftoversAsync(program);
         }
         else
         {

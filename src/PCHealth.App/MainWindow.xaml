@@ -1017,6 +1017,88 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                         </TabItem>
+                        <TabItem Header="Red e Internet">
+                            <ScrollViewer DataContext="{Binding Network}" VerticalScrollBarVisibility="Auto" Foreground="{DynamicResource TextBrush}">
+                                <StackPanel Margin="10,8,10,6" MaxWidth="900" HorizontalAlignment="Left">
+                                    <TextBlock Text="Conexión" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="No hay ninguna conexión de red activa." Foreground="{DynamicResource MutedBrush}"
+                                               Visibility="{Binding HasConnections, Converter={StaticResource NotVis}}"/>
+                                    <ItemsControl ItemsSource="{Binding Connections}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:ConnectionRow}">
+                                                <DockPanel Margin="0,0,0,10">
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontFamily="{StaticResource IconFont}" FontSize="22"
+                                                               Foreground="{DynamicResource AccentBrush}" Margin="0,2,14,0" VerticalAlignment="Top"/>
+                                                    <StackPanel DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center"
+                                                                Visibility="{Binding HasSignal, Converter={StaticResource BoolToVis}}"
+                                                                ToolTip="Intensidad de la señal Wi-Fi. Por debajo del 40 % la conexión va lenta y se corta.">
+                                                        <TextBlock Text="{Binding SignalText}" Style="{StaticResource Metric}" FontSize="22"
+                                                                   Foreground="{Binding SignalBrush}" HorizontalAlignment="Right"/>
+                                                        <TextBlock Text="señal" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0"/>
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"/>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Tips}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:NetworkTip}">
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource WarnTextBrush}"
+                                                               Margin="0,2,10,0" VerticalAlignment="Top"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding HowToFix}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Text="Prueba de conexión" Style="{StaticResource SectionTitle}" Margin="0,14,0,8"/>
+                                    <TextBlock Text="{Binding ProbeIntro}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12"
+                                               Visibility="{Binding HasVerdict, Converter={StaticResource NotVis}}"/>
+                                    <StackPanel Visibility="{Binding HasVerdict, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding Verdict.Summary}" Foreground="{Binding VerdictBrush}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+                                        <DockPanel Margin="0,8,0,2" ToolTip="Lo que tarda en responder el router de casa. Por cable, 1 o 2 ms; por Wi-Fi, menos de 10 ms.">
+                                            <TextBlock Text="Del equipo al router" Foreground="{DynamicResource MutedBrush}"/>
+                                            <TextBlock Text="{Binding RouterText}" Style="{StaticResource Metric}" HorizontalAlignment="Right"/>
+                                        </DockPanel>
+                                        <DockPanel Margin="0,2" ToolTip="Lo que tarda en responder un servidor de Internet. Lo normal es menos de 50 ms.">
+                                            <TextBlock Text="Del equipo a Internet" Foreground="{DynamicResource MutedBrush}"/>
+                                            <TextBlock Text="{Binding InternetText}" Style="{StaticResource Metric}" HorizontalAlignment="Right"/>
+                                        </DockPanel>
+                                        <DockPanel Margin="0,2" ToolTip="Lo que tarda en encontrarse la dirección de una web antes de empezar a cargarla.">
+                                            <TextBlock Text="Encontrar una web (DNS)" Foreground="{DynamicResource MutedBrush}"/>
+                                            <TextBlock Text="{Binding DnsText}" Style="{StaticResource Metric}" HorizontalAlignment="Right"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Verdict.Detail}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasDownload, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel>
+                                            <TextBlock Text="Velocidad de descarga" Foreground="{DynamicResource MutedBrush}"/>
+                                            <TextBlock Text="{Binding DownloadText}" Style="{StaticResource Metric}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding DownloadMeaning}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12"
+                                               Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button Content="Comprobar conexión" Style="{StaticResource FlatButton}" Command="{Binding CheckConnectionCommand}"/>
+                                        <Button Content="Medir velocidad de descarga" Style="{StaticResource FlatButton}" Margin="8,0,0,0"
+                                                Command="{Binding MeasureDownloadCommand}"/>
+                                        <Button Content="Cancelar" Style="{StaticResource LinkButton}" Margin="10,0,0,0" Command="{Binding CheckConnectionCancelCommand}"
+                                                Visibility="{Binding CheckConnectionCommand.IsRunning, Converter={StaticResource BoolToVis}}"/>
+                                        <Button Content="Cancelar" Style="{StaticResource LinkButton}" Margin="10,0,0,0" Command="{Binding MeasureDownloadCancelCommand}"
+                                                Visibility="{Binding MeasureDownloadCommand.IsRunning, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
                     </TabControl>
                 </Border>
 
@@ -1732,6 +1814,28 @@
                         </DockPanel>
                         <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3" Margin="20,0,20,8"
                                      Visibility="{Binding IsChecking, Converter={StaticResource BoolToVis}}"/>
+
+                        <!-- Restos del programa recién desinstalado -->
+                        <Border DockPanel.Dock="Top" Margin="20,0,20,12" Padding="14,10" CornerRadius="8"
+                                Background="{DynamicResource AccentSoftBrush}"
+                                Visibility="{Binding HasLeftovers, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button Content="Enviar a la Papelera" Style="{StaticResource FlatButton}" Command="{Binding RemoveLeftoversCommand}"/>
+                                    <Button Content="Dejarlos" Style="{StaticResource LinkButton}" Margin="10,0,0,0" Command="{Binding DismissLeftoversCommand}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding LeftoversText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    <ItemsControl ItemsSource="{Binding Leftovers}" Margin="0,4,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Path}" Style="{StaticResource Caption}" Margin="0" TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
 
                         <!-- Cabecera de columnas -->
                         <Grid DockPanel.Dock="Top" Margin="20,0,20,0" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">

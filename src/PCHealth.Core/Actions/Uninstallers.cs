@@ -130,7 +130,7 @@ public static class Uninstallers
         return space > 0 ? (c[..space], c[(space + 1)..]) : (c, "");
     }
 
-    private static string? Executable(string command)
+    internal static string? Executable(string command)
     {
         var exe = Split(command).Exe;
         return Path.IsPathFullyQualified(exe) ? exe : null;
