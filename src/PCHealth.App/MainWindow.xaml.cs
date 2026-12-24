@@ -34,7 +34,7 @@ public partial class MainWindow : Window
     /// <summary>Icono en la bandeja y notificaciones de las tendencias nuevas (no en las capturas).</summary>
     public void EnableTray()
     {
-        _tray = new TrayNotifier(ShowFromTray, Close);
+        _tray = new TrayNotifier(ShowFromTray, CheckFromTray, Close, TraySummary);
         _vm.NotificationsEnabled = true;
         _vm.HistoryUpdated += (_, history) =>
         {
@@ -42,6 +42,34 @@ public partial class MainWindow : Window
                             (history.Alerts.Count > 0 ? $" · {history.Alerts.Count} tendencia(s)" : ""));
             _tray.Notify(history.NewAlerts);
         };
+    }
+
+    /// <summary>Lo esencial en el menú de la bandeja: la nota del último diagnóstico y el espacio libre del disco de Windows.</summary>
+    private IReadOnlyList<string> TraySummary()
+    {
+        var lines = new List<string>();
+        if (_vm.Diagnostics.Score is var score and > 0)
+            lines.Add($"Puntuación: {score} de 100");
+        try
+        {
+            var system = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
+            if (system.IsReady)
+                lines.Add($"Libre en {system.Name.TrimEnd('\\')}: {PCHealth.Core.Formatting.ByteSize.Format((ulong)system.AvailableFreeSpace)} " +
+                          $"de {PCHealth.Core.Formatting.ByteSize.Format((ulong)system.TotalSize)}");
+        }
+        catch (System.IO.IOException)
+        {
+            // Sin datos del disco: el menú enseña solo la nota.
+        }
+        return lines;
+    }
+
+    /// <summary>«Revisar mi PC» desde la bandeja: abre la ventana en Diagnóstico y lo vuelve a hacer.</summary>
+    private void CheckFromTray()
+    {
+        ShowFromTray();
+        _vm.SelectedTab = MainViewModel.DiagnosticsTab;
+        if (_vm.RefreshCommand.CanExecute(null)) _vm.RefreshCommand.Execute(null);
     }
 
     private void ShowFromTray()

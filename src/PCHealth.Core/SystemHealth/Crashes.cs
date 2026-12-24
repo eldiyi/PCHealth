@@ -48,6 +48,9 @@ public static class StopCodes
         new(0x154, "UNEXPECTED_STORE_EXCEPTION", "Fallo al leer datos de memoria comprimida o del disco.", DiskAdvice),
     }.ToDictionary(s => s.Code);
 
+    /// <summary>True si la RAM es una de las causas habituales (entonces conviene ofrecer la prueba de memoria).</summary>
+    public static bool IsMemoryRelated(StopCode stop) => stop.Advice.Contains(MemoryAdvice, StringComparison.Ordinal);
+
     public static StopCode Lookup(uint code) => Known.TryGetValue(code, out var s)
         ? s
         : new StopCode(code, $"0x{code:X}", "Código poco habitual.", "Busca el código en la documentación de Microsoft («Bug check code reference») y analiza el minivolcado con WinDbg.");

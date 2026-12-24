@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PCHealth.Core.Diagnostics;
 using PCHealth.Core.Formatting;
 using PCHealth.Core.History;
 using PCHealth.Core.Models;
+using PCHealth.Core.SystemHealth;
 
 namespace PCHealth.App.ViewModels;
 
@@ -18,6 +21,31 @@ public sealed partial class HealthViewModel : ObservableObject
     [ObservableProperty] private string _memoryText = "";
     [ObservableProperty] private string _gpuText = "";
     [ObservableProperty] private bool _showAdminBanner;
+    [ObservableProperty] private string _memoryTestText = "";
+    [ObservableProperty] private bool _memoryTestFailed;
+
+    /// <summary>Última pasada del Diagnóstico de memoria de Windows (null: nunca).</summary>
+    public void LoadMemoryTest(MemoryTestResult? last)
+    {
+        MemoryTestFailed = last is { ErrorsFound: true };
+        MemoryTestText = last is null
+            ? "Prueba de memoria: no se ha hecho nunca"
+            : $"Prueba de memoria del {last.Time:d MMM yyyy}: " + (last.ErrorsFound ? "encontró errores" : "sin errores");
+    }
+
+    /// <summary>Abre el Diagnóstico de memoria de Windows, que pide administrador y prueba la RAM al reiniciar.</summary>
+    [RelayCommand]
+    private static void TestMemory()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(MemoryDiagnostics.Program) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Se ha cancelado el aviso de administrador: no hay nada que hacer.
+        }
+    }
 
     /// <summary>Muestra los datos ya recogidos (se llama en el hilo de la interfaz).</summary>
     public void Load(DiagnosticContext ctx)

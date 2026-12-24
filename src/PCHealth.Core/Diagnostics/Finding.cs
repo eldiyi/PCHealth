@@ -83,6 +83,8 @@ public sealed record Remedy(RemedyKind Kind, string Label, string? Target = null
         new(RemedyKind.Dismiss, "Ya lo he solucionado", $"{checkId}@{last:yyyy-MM-ddTHH:mm}");
 
     public static readonly Remedy ReliabilityMonitor = Program("Abrir el Monitor de confiabilidad", "perfmon.exe", "/rel");
+    /// <summary>Diagnóstico de memoria de Windows: pide administrador y prueba la RAM al reiniciar.</summary>
+    public static readonly Remedy MemoryTest = Program("Probar la memoria…", SystemHealth.MemoryDiagnostics.Program);
     public static readonly Remedy StartupApps = Settings("Abrir Aplicaciones de arranque", "ms-settings:startupapps");
     public static readonly Remedy ChooseStartup = new(RemedyKind.ManageStartup, "Elegir cuáles quitar…");
 

@@ -9,18 +9,39 @@ namespace PCHealth.App;
 
 /// <summary>
 /// Icono en la bandeja del sistema mientras PCHealth está abierto. Muestra la puntuación al pasar el
-/// ratón y avisa con una notificación de Windows cuando el historial detecta una tendencia nueva.
+/// ratón, avisa con una notificación de Windows cuando el historial detecta una tendencia nueva y su menú
+/// enseña lo esencial (nota y espacio libre) con un atajo para revisar el equipo.
 /// </summary>
 internal sealed class TrayNotifier : IDisposable
 {
     private readonly Forms.NotifyIcon _icon;
     private readonly Icon _image;
 
-    public TrayNotifier(Action open, Action exit)
+    /// <param name="summary">Líneas informativas del menú (nota, espacio libre); se leen cada vez que se abre.</param>
+    /// <param name="check">«Revisar mi PC»: vuelve a hacer el diagnóstico y lo enseña.</param>
+    public TrayNotifier(Action open, Action check, Action exit, Func<IReadOnlyList<string>> summary)
     {
         _image = CreateIcon();
         var menu = new Forms.ContextMenuStrip();
+        var info = new List<Forms.ToolStripItem>();
+        var infoSeparator = new Forms.ToolStripSeparator();
+        menu.Items.Add(infoSeparator);
         menu.Items.Add("Abrir PCHealth", null, (_, _) => open());
+        menu.Items.Add("Revisar mi PC", null, (_, _) => check());
+        menu.Opening += (_, _) =>
+        {
+            // Las líneas de información van arriba, sin poder pulsarse, y se rehacen con los datos del momento.
+            foreach (var item in info) menu.Items.Remove(item);
+            info.Clear();
+            var lines = summary();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var item = new Forms.ToolStripMenuItem(lines[i]) { Enabled = false };
+                info.Add(item);
+                menu.Items.Insert(i, item);
+            }
+            infoSeparator.Visible = lines.Count > 0;
+        };
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => exit());
         _icon = new Forms.NotifyIcon { Icon = _image, Text = "PCHealth", ContextMenuStrip = menu, Visible = true };
