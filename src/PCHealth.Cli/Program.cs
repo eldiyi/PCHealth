@@ -19,6 +19,7 @@ SpanishCulture.Apply();
 //            pchealth servicio estado|instalar|desinstalar [--ruta CARPETA] → servicio en segundo plano
 //            pchealth basura                       → temporales, cachés y otros sitios que crecen sin avisar
 //            pchealth acciones [--max N]           → lo último que ha hecho el modo de acciones
+//            pchealth velocidad <unidad> [--ligero] → prueba de velocidad del disco
 //            pchealth version                      → versión instalada y si hay una nueva
 if (args.Length > 0 && args[0].Equals("espacio", StringComparison.OrdinalIgnoreCase))
     return await SpaceCommand.RunAsync(args[1..]);
@@ -39,6 +40,9 @@ if (args.Length > 0 && args[0].Equals("servicio", StringComparison.OrdinalIgnore
 if (args.Length > 0 && args[0].Equals("basura", StringComparison.OrdinalIgnoreCase))
     return JunkCommand.Run();
 
+if (args.Length > 0 && args[0].Equals("velocidad", StringComparison.OrdinalIgnoreCase))
+    return await SpeedCommand.RunAsync(args[1..]);
+
 if (args.Length > 0 && args[0] is "version" or "versión" or "--version")
     return await InfoCommands.VersionAsync();
 
@@ -50,7 +54,7 @@ if (args.Length > 0 && args[0].Equals("navegadores", StringComparison.OrdinalIgn
 
 if (args.Length > 0 && !args[0].Equals("salud", StringComparison.OrdinalIgnoreCase))
 {
-    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth sensores [--segundos N] | pchealth historial | pchealth servicio estado|instalar|desinstalar | pchealth basura | pchealth acciones [--max N] | pchealth version | pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]");
+    Console.WriteLine("Uso: pchealth [salud] | pchealth diagnostico [--json] | pchealth navegadores [--json] | pchealth sensores [--segundos N] | pchealth historial | pchealth servicio estado|instalar|desinstalar | pchealth basura | pchealth acciones [--max N] | pchealth velocidad <unidad> [--ligero] | pchealth version | pchealth espacio <ruta> [--top N] [--profundidad N] [--antiguos MESES] [--duplicados] [--comparar]");
     return 1;
 }
 

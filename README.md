@@ -51,6 +51,9 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Inventario: CPU, RAM, GPU, discos físicos (tipo, bus) y volúmenes.
 - SMART detallado con explicación de cada atributo; NVMe sin administrador (IOCTL), SATA con administrador o a través del servicio.
 - Anillo de vida del disco, evolución de cada volumen y filtro «solo importantes».
+- Vida restante en tiempo: en los SSD, cuánto le queda a tu ritmo de uso («A tu ritmo, le quedan unos 9 años»), con el desgaste y las horas al día del historial; en los discos mecánicos, cuánto tiempo llevan encendidos y desde cuándo conviene vigilarlos.
+- Discos USB externos: lee su SMART a través de la caja o el adaptador USB a SATA (SAT, como CrystalDiskInfo); los adaptadores USB a NVMe no lo permiten.
+- Prueba de velocidad de cada disco: lectura y escritura de archivos grandes y lectura de archivos pequeños, comparadas con lo normal para su tipo y conexión (USB 2.0, SATA II, enlace PCIe), con el motivo si va lento. Usa un archivo temporal (1 GB, 256 MB en modo ligero) que se borra al terminar.
 
 ### Sensores
 - Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos. Con dos gráficas, las tarjetas principales muestran la dedicada.
@@ -105,7 +108,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 
 ### Línea de órdenes (`pchealth`)
 `diagnostico [--json]`, `navegadores [--json]`, `espacio C: [--top N] [--profundidad N] [--comparar]`, `basura`, `sensores`,
-`historial`, `acciones`, `servicio estado|instalar|desinstalar`, `version`.
+`historial`, `acciones`, `servicio estado|instalar|desinstalar`, `velocidad C: [--ligero]`, `version`.
 
 ---
 
@@ -179,6 +182,7 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Menos consumo: Sensores no lee nada si no está delante o la ventana está minimizada; el arranque gasta en torno a la mitad de CPU al reutilizar la búsqueda de apps con Chromium; los análisis automáticos van con prioridad baja; Espacio en disco usa un solo hilo en discos mecánicos; menos RAM en la app, el servicio y la línea de órdenes.
 - Modo ligero automático para equipos con 8 GB de memoria o menos, o con Windows en un disco mecánico.
 - Espacio en disco: el espacio que Windows da por ocupado y no se puede leer sale como «Espacio que no se ve» (bloque gris) con su explicación; los archivos de OneDrive solo en la nube ya no cuentan como ocupados; «Volver a analizar esta carpeta»; «Dejar solo en la nube» para carpetas de OneDrive; «Abrir en Windows» para las limpiezas que piden administrador.
+- Salud del hardware: vida restante de cada disco contada en tiempo, SMART de discos USB externos y prueba de velocidad explicada (también `pchealth velocidad C:`).
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

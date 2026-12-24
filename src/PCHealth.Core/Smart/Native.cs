@@ -17,6 +17,7 @@ internal static class Native
 
     public const uint IOCTL_ATA_PASS_THROUGH = 0x0004_D02C;
     public const uint SMART_RCV_DRIVE_DATA = 0x0007_C088;
+    public const uint IOCTL_SCSI_PASS_THROUGH = 0x0004_D004;
     public const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D_1400;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
