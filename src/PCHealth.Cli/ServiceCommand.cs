@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using PCHealth.Core.History;
 using PCHealth.Core.Service;
 using PCHealth.Core.Smart;
@@ -62,12 +61,18 @@ internal static class ServiceCommand
         return 0;
     }
 
+    private static void Write(string text, bool error = false)
+    {
+        if (error) WriteColored($"  {text}\n", ConsoleColor.Red);
+        else Console.WriteLine($"  {text}");
+    }
+
     private static int Install(string? folder)
     {
         Header("Instalar el servicio");
         if (!RequireAdmin()) return 1;
 
-        var source = folder ?? FindServiceFolder();
+        var source = folder ?? ServiceSetup.FindServiceFolder(AppContext.BaseDirectory);
         if (source is null || !File.Exists(Path.Combine(source, ServiceInstallation.ExeName)))
         {
             WriteColored($"  No encuentro {ServiceInstallation.ExeName}" + (folder is null ? " junto a pchealth.exe" : $" en {folder}") + ".\n", ConsoleColor.Red);
@@ -75,31 +80,7 @@ internal static class ServiceCommand
             return 1;
         }
 
-        var target = ServiceInstallation.InstallDirectory;
-        if (ServiceInstallation.Query() != ServiceState.NotInstalled)
-        {
-            Console.WriteLine("  Ya estaba instalado: se detiene para actualizarlo.");
-            Sc("stop", ServiceProtocol.ServiceName);
-            WaitFor(s => s is ServiceState.Stopped or ServiceState.NotInstalled);
-        }
-
-        Console.WriteLine($"  Copiando {source} → {target}");
-        CopyFolder(source, target);
-        var exe = Path.Combine(target, ServiceInstallation.ExeName);
-
-        var exists = ServiceInstallation.Query() != ServiceState.NotInstalled;
-        var ok = exists
-            ? Sc("config", ServiceProtocol.ServiceName, "binPath=", $"\"{exe}\"", "start=", "delayed-auto", "obj=", "LocalSystem")
-            : Sc("create", ServiceProtocol.ServiceName, "binPath=", $"\"{exe}\"", "start=", "delayed-auto", "obj=", "LocalSystem",
-                "DisplayName=", "PCHealth");
-        if (!ok) return 1;
-        Sc("description", ServiceProtocol.ServiceName,
-            "Mide a diario la salud del equipo (discos, SMART, arranque) y se la da a PCHealth sin pedir permisos de administrador.");
-        // Si se cae, que vuelva a arrancar al minuto (y deje de intentarlo tras tres fallos en un día).
-        Sc("failure", ServiceProtocol.ServiceName, "reset=", "86400", "actions=", "restart/60000/restart/60000/none/0");
-        if (!Sc("start", ServiceProtocol.ServiceName)) return 1;
-
-        WaitFor(s => s == ServiceState.Running);
+        if (!ServiceSetup.Install(source, Write)) return 1;
         WriteColored($"  Servicio {ServiceInstallation.Describe(ServiceInstallation.Query())}.\n", ConsoleColor.Green);
         Console.WriteLine($"  Guardará una medición al día en {HistoryStore.SharedPath}.");
         return 0;
@@ -109,22 +90,9 @@ internal static class ServiceCommand
     {
         Header("Desinstalar el servicio");
         if (!RequireAdmin()) return 1;
-        if (ServiceInstallation.Query() == ServiceState.NotInstalled)
-        {
-            Console.WriteLine("  No estaba instalado.");
-            return 0;
-        }
-        Sc("stop", ServiceProtocol.ServiceName);
-        WaitFor(s => s is ServiceState.Stopped or ServiceState.NotInstalled);
-        if (!Sc("delete", ServiceProtocol.ServiceName)) return 1;
-        try
-        {
-            if (Directory.Exists(ServiceInstallation.InstallDirectory)) Directory.Delete(ServiceInstallation.InstallDirectory, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            WriteColored($"  No se pudo borrar {ServiceInstallation.InstallDirectory}: {ex.Message}\n", ConsoleColor.DarkYellow);
-        }
+        var wasInstalled = ServiceInstallation.Query() != ServiceState.NotInstalled;
+        if (!ServiceSetup.Uninstall(Write)) return 1;
+        if (!wasInstalled) return 0;
         WriteColored("  Servicio desinstalado.\n", ConsoleColor.Green);
         Console.WriteLine($"  Su historial se conserva en {HistoryStore.SharedPath} (bórralo a mano si no lo quieres).");
         return 0;
@@ -135,48 +103,6 @@ internal static class ServiceCommand
         if (SmartReader.IsAdministrator()) return true;
         WriteColored("  Hace falta una consola de administrador (clic derecho en Terminal → Ejecutar como administrador).\n", ConsoleColor.Red);
         return false;
-    }
-
-    /// <summary>Junto a pchealth.exe, o en la salida de compilación del proyecto del servicio (en el repositorio).</summary>
-    private static string? FindServiceFolder()
-    {
-        var here = AppContext.BaseDirectory;
-        if (File.Exists(Path.Combine(here, ServiceInstallation.ExeName))) return here;
-        var sibling = here.Replace($"{Path.DirectorySeparatorChar}PCHealth.Cli{Path.DirectorySeparatorChar}",
-            $"{Path.DirectorySeparatorChar}PCHealth.Service{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
-        return sibling != here && File.Exists(Path.Combine(sibling, ServiceInstallation.ExeName)) ? sibling : null;
-    }
-
-    private static void CopyFolder(string from, string to)
-    {
-        foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
-        Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), overwrite: true);
-    }
-
-    private static bool Sc(params string[] args)
-    {
-        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sc.exe"))
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi)!;
-        var output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-        p.WaitForExit();
-        // 1062 = no estaba en marcha (al detener), que no es un error.
-        if (p.ExitCode is 0 or 1062) return true;
-        WriteColored($"  sc {args[0]} ha fallado ({p.ExitCode}): {output.Trim()}\n", ConsoleColor.Red);
-        return false;
-    }
-
-    private static void WaitFor(Func<ServiceState, bool> done)
-    {
-        for (var i = 0; i < 30 && !done(ServiceInstallation.Query()); i++) Thread.Sleep(500);
     }
 
     private static string? Option(string[] args, string name)

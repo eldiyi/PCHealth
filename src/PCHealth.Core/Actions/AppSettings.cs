@@ -19,6 +19,21 @@ public sealed record AppSettings
     /// <summary>Comprobar en GitHub si hay una versión nueva al abrir la app.</summary>
     public bool CheckForUpdates { get; init; } = true;
 
+    /// <summary>Al cerrar la ventana, PCHealth sigue en la bandeja (para salir: «Salir» en el menú del icono).</summary>
+    public bool KeepInTray { get; init; }
+
+    /// <summary>Notificación de Windows cuando el historial ve que algo empeora.</summary>
+    public bool TrayNotifications { get; init; } = true;
+
+    /// <summary>Ya se ha explicado (una vez) que la app sigue en la bandeja tras cerrar la ventana.</summary>
+    public bool TrayHintSeen { get; init; }
+
+    /// <summary>Tema: <c>claro</c>, <c>oscuro</c> o nada (el de Windows). <c>--tema</c> manda sobre esto.</summary>
+    public string? Theme { get; init; }
+
+    /// <summary>Modo ligero: <c>si</c>, <c>no</c> o nada (según la memoria y el disco). <c>--ligero</c> manda sobre esto.</summary>
+    public string? LightMode { get; init; }
+
     /// <summary>Avisos dados por solucionados con «Ya lo he solucionado» (ver <see cref="Diagnostics.RemedyKind.Dismiss"/>).</summary>
     public IReadOnlyList<string> DismissedFindings { get; init; } = [];
 

@@ -32,6 +32,21 @@ public static class ThemeManager
         Apply();
     }
 
+    /// <summary>Cambia el tema con la app abierta (desde Ajustes).</summary>
+    public static void Set(AppTheme theme)
+    {
+        _requested = theme;
+        Apply();
+    }
+
+    /// <summary>«claro», «oscuro» o cualquier otra cosa (el de Windows), como en --tema y ajustes.json.</summary>
+    public static AppTheme Parse(string? name) => name?.ToLowerInvariant() switch
+    {
+        "claro" or "light" => AppTheme.Light,
+        "oscuro" or "dark" => AppTheme.Dark,
+        _ => AppTheme.System,
+    };
+
     /// <summary>¿Usa Windows el modo oscuro para las aplicaciones?</summary>
     public static bool SystemPrefersDark()
     {

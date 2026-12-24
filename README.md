@@ -106,14 +106,21 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 
 ### Historial, servicio y bandeja
 - Una medición al día en SQLite (`%LOCALAPPDATA%\PCHealth\history.db`) y tendencias de 30 días.
-- Servicio de Windows opcional (`PCHealth.Service`): mide a diario aunque no se abra la app y da SMART SATA y arranques sin administrador, por una tubería con nombre de solo lectura.
-- Icono en la bandeja y notificaciones con cada tendencia nueva. Su menú enseña la puntuación, la temperatura del disco más caliente y el espacio libre del disco de Windows, y «Revisar mi PC» vuelve a hacer el diagnóstico.
-- Aviso de versión nueva consultando las versiones de GitHub (desactivable con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealth\ajustes.json`).
+- Servicio de Windows opcional (`PCHealth.Service`): mide a diario aunque no se abra la app y da SMART SATA y arranques sin administrador, por una tubería con nombre de solo lectura. Se instala o se pone en marcha desde Ajustes (con el modo de acciones; Windows pide administrador solo para ese paso). La versión portable no lo trae: para tenerlo, el instalador `.msi`.
+- Icono en la bandeja y notificaciones con cada tendencia nueva. Su menú enseña la puntuación, la temperatura del disco más caliente y el espacio libre del disco de Windows, y tiene «Revisar mi PC» y «Ajustes».
+- **Arrancar con Windows** (opcional): se abre escondida en la bandeja, hace la primera revisión pasado minuto y medio para no frenar el inicio y vuelve a revisar cada 12 horas mientras la ventana no está abierta. Si la copia portable cambia de sitio, el arranque se corrige solo al abrirla.
+- **Seguir en la bandeja al cerrar** (opcional): la cruz esconde la ventana; la primera vez una notificación explica que se cierra del todo con «Salir» en el menú del icono.
+- Solo una PCHealth abierta a la vez: abrirla de nuevo enseña la que ya estaba.
+- Aviso de versión nueva consultando las versiones de GitHub (desactivable en Ajustes).
+
+### Ajustes
+- Se abren con el engranaje de arriba a la derecha o desde el menú del icono de la bandeja. Se guardan al momento en `%LOCALAPPDATA%\PCHealth\ajustes.json`.
+- Al encender el equipo (arrancar con Windows), al cerrar la ventana (seguir en la bandeja), avisos (notificaciones y versión nueva), tema (como Windows, claro u oscuro, cambia al momento), modo ligero (automático, activado o desactivado, la próxima vez que se abra), servicio en segundo plano (estado y botón para instalarlo o ponerlo en marcha) y «Abrir la carpeta de datos».
 
 ### Consumo de recursos
 - Pensada para equipos modestos: el análisis de la basura conocida y la búsqueda de apps con Chromium corren con prioridad baja de CPU y disco, para no frenar lo que estés haciendo.
 - Recolector de memoria de .NET ajustado para ocupar menos RAM (app, servicio y línea de órdenes).
-- **Modo ligero** automático con 8 GB de memoria o menos, o con Windows en un disco duro mecánico: sensores cada 2 segundos, procesos cada 5 y sin animaciones. Sensores avisa cuando está activo. Se puede forzar con `PCHealth.App.exe --ligero si|no`.
+- **Modo ligero** automático con 8 GB de memoria o menos, o con Windows en un disco duro mecánico: sensores cada 2 segundos, procesos cada 5 y sin animaciones. Sensores avisa cuando está activo. Se puede forzar en Ajustes o con `PCHealth.App.exe --ligero si|no`.
 
 ### Línea de órdenes (`pchealth`)
 `diagnostico [--json]`, `navegadores [--json]`, `espacio C: [--top N] [--profundidad N] [--comparar]`, `basura`, `sensores`,
@@ -147,8 +154,9 @@ dotnet run --project src/PCHealth.App                     # aplicación
 dotnet run --project src/PCHealth.Cli -- diagnostico      # diagnóstico en consola
 ```
 
-Opciones de la aplicación útiles para probar: `--pestana resumen|diagnostico|salud|sensores|navegadores|espacio|actualizaciones`,
-`--tema claro|oscuro`, `--captura archivo.png` (guarda una captura y se cierra).
+Opciones de la aplicación útiles para probar: `--pestana resumen|diagnostico|salud|sensores|navegadores|espacio|actualizaciones|ajustes`,
+`--tema claro|oscuro`, `--captura archivo.png` (guarda una captura y se cierra), `--bandeja` (arranca escondida, como al encender el equipo).
+`--tema` y `--ligero` mandan sobre lo elegido en Ajustes.
 
 Para leer SMART de discos SATA e incluir carpetas protegidas, ejecuta como administrador (o instala el servicio).
 
@@ -203,6 +211,9 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Resumen: el estado del equipo en una o dos frases bajo la nota y «Revisar de nuevo»; la bandeja enseña también la temperatura del disco más caliente.
 - Primer arranque: tarjeta de bienvenida que explica qué hace la aplicación y que no cambia nada sin preguntar.
 - Espacio en disco: qué ha crecido desde el último análisis y qué carpetas más.
+- Ajustes (engranaje arriba a la derecha y en el menú de la bandeja): arrancar con Windows en la bandeja, seguir en la bandeja al cerrar, avisos, tema, modo ligero, servicio y carpeta de datos.
+- Bandeja: con la ventana cerrada en la bandeja, vuelve a revisar el equipo cada 12 horas y avisa de lo que empeore; solo una PCHealth abierta a la vez.
+- Servicio en segundo plano: se instala o se pone en marcha desde Ajustes, sin abrir una consola (también lo usa `pchealth servicio instalar`).
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

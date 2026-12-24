@@ -5,7 +5,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PCHealth.App.ViewModels;
+using PCHealth.Core.Actions;
 using PCHealth.Core.Scanning;
+using PCHealth.Core.Startup;
 
 namespace PCHealth.App;
 
@@ -20,28 +22,86 @@ public partial class MainWindow : Window
         // Minimizada o escondida no se gasta CPU en lo que solo sirve para mirarlo (sensores, procesos).
         StateChanged += (_, _) => UpdateWindowVisible();
         IsVisibleChanged += (_, _) => UpdateWindowVisible();
+        Closing += (_, e) =>
+        {
+            // «Seguir en la bandeja al cerrar»: la cruz solo esconde la ventana; se sale con «Salir» en el icono.
+            if (_exiting || _tray is null || !AppSettings.Load().KeepInTray) return;
+            e.Cancel = true;
+            Hide();
+            ExplainTrayOnce();
+        };
         Closed += (_, _) =>
         {
+            _checkTimer?.Stop();
             _vm.Sensors.Dispose();
             _tray?.Dispose();
         };
     }
 
     private TrayNotifier? _tray;
+    private DispatcherTimer? _checkTimer;
+    private bool _exiting;
+
+    /// <summary>Cerrar de verdad (al apagar el equipo o cerrar sesión), aunque esté puesto seguir en la bandeja.</summary>
+    public void AllowExit() => _exiting = true;
+
+    private void ExitFromTray()
+    {
+        _exiting = true;
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>La primera vez que la ventana se esconde en la bandeja, se explica dónde ha ido y cómo salir.</summary>
+    private void ExplainTrayOnce()
+    {
+        var settings = AppSettings.Load();
+        if (settings.TrayHintSeen || _tray is null) return;
+        _tray.ShowInfo("PCHealth sigue aquí",
+            "Sigue en la bandeja vigilando el equipo, casi sin gastar. Para cerrarlo del todo: clic derecho en este icono y «Salir».");
+        try { (settings with { TrayHintSeen = true }).Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
 
     private void UpdateWindowVisible() => _vm.WindowVisible = IsVisible && WindowState != WindowState.Minimized;
 
     /// <summary>Icono en la bandeja y notificaciones de las tendencias nuevas (no en las capturas).</summary>
     public void EnableTray()
     {
-        _tray = new TrayNotifier(ShowFromTray, CheckFromTray, Close, TraySummary);
+        _tray = new TrayNotifier(ShowFromTray, CheckFromTray, SettingsFromTray, ExitFromTray, TraySummary);
         _vm.NotificationsEnabled = true;
         _vm.HistoryUpdated += (_, history) =>
         {
             _tray.SetStatus($"PCHealth · puntuación {_vm.Diagnostics.Score} de 100" +
                             (history.Alerts.Count > 0 ? $" · {history.Alerts.Count} tendencia(s)" : ""));
-            _tray.Notify(history.NewAlerts);
+            if (AppSettings.Load().TrayNotifications) _tray.Notify(history.NewAlerts);
         };
+
+        // Escondida en la bandeja vuelve a revisar el equipo cada cierto tiempo, para avisar si algo empeora.
+        // Mirar la hora cada 10 minutos no gasta nada; la revisión en sí, solo cada BackgroundChecks.Interval.
+        _checkTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(10) };
+        _checkTimer.Tick += (_, _) => CheckInBackground();
+        _checkTimer.Start();
+    }
+
+    private void CheckInBackground()
+    {
+        if (BackgroundChecks.ShouldCheck(_vm.LastRefresh, DateTime.Now, _vm.WindowVisible, !_vm.RefreshCommand.CanExecute(null)))
+            _vm.RefreshCommand.Execute(null);
+    }
+
+    /// <summary>
+    /// Arranque con Windows: sin ventana, y la primera revisión un poco después para no frenar el inicio de la sesión.
+    /// </summary>
+    public void StartInTray()
+    {
+        UpdateWindowVisible();
+        var first = new DispatcherTimer(DispatcherPriority.Background) { Interval = BackgroundChecks.StartupDelay };
+        first.Tick += (_, _) =>
+        {
+            first.Stop();
+            CheckInBackground();
+        };
+        first.Start();
     }
 
     /// <summary>Lo esencial en el menú de la bandeja: la nota y la temperatura del último diagnóstico y el espacio libre del disco de Windows.</summary>
@@ -74,12 +134,20 @@ public partial class MainWindow : Window
         if (_vm.RefreshCommand.CanExecute(null)) _vm.RefreshCommand.Execute(null);
     }
 
-    private void ShowFromTray()
+    /// <summary>Enseña la ventana (desde la bandeja, o al abrir PCHealth otra vez). Si aún no ha revisado el equipo, lo hace.</summary>
+    public void ShowFromTray()
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();
         _vm.SelectedTab = MainViewModel.OverviewTab;
+        if (_vm.LastRefresh is null && _vm.RefreshCommand.CanExecute(null)) _vm.RefreshCommand.Execute(null);
+    }
+
+    private void SettingsFromTray()
+    {
+        ShowFromTray();
+        _vm.OpenSettingsCommand.Execute(null);
     }
 
     /// <summary>Retroceso en la pestaña Espacio sube un nivel en el mapa (salvo escribiendo en un cuadro de texto).</summary>

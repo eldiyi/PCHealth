@@ -23,6 +23,41 @@ Algunas pruebas necesitan activar el **Modo de acciones** (casilla arriba a la d
 
 ---
 
+## Fase 6: bandeja y ajustes
+
+### Pantalla de ajustes
+- [ ] Pulsa el engranaje de arriba a la derecha: se abre Ajustes. También desde el icono de la bandeja (clic derecho, «Ajustes»).
+- [ ] Cambia el **Tema** a Claro y a Oscuro: la ventana cambia al momento. Cierra y abre: se mantiene el elegido.
+- [ ] Cambia el **Modo ligero** a Activado, cierra y abre: Sensores avisa de que está en modo ligero. Vuelve a dejarlo en Automático.
+
+### Arrancar con Windows
+- [ ] Marca «Abrir PCHealth en la bandeja al iniciar Windows» y reinicia el equipo.
+  - Al entrar en Windows no se abre ninguna ventana, pero el icono de PCHealth está en la bandeja (quizá dentro de la flechita «^»).
+  - Pasados un par de minutos, al poner el ratón encima del icono sale la puntuación.
+  - Clic en el icono: se abre la ventana con el resumen ya hecho.
+- [ ] Desmárcalo y reinicia: ya no arranca sola.
+- [ ] Si usas la versión portable: con la casilla marcada, mueve la carpeta de PCHealth a otro sitio, ábrela una vez y reinicia. Debe seguir arrancando.
+
+### Seguir en la bandeja al cerrar
+- [ ] Marca «Seguir en la bandeja en vez de cerrarse» y cierra la ventana con la cruz.
+  - La ventana desaparece pero el icono sigue. La primera vez sale una notificación que explica cómo cerrarla del todo.
+  - La segunda vez ya no sale la notificación.
+- [ ] Clic derecho en el icono, «Salir»: se cierra del todo (el icono desaparece).
+- [ ] Con la casilla desmarcada, la cruz cierra la aplicación como siempre.
+
+### Solo una abierta
+- [ ] Con PCHealth abierto (o escondido en la bandeja), ábrelo otra vez desde el menú Inicio: no aparece un segundo icono, se enseña la ventana que ya estaba.
+
+### Instalar el servicio desde la app
+Solo con el instalador `.msi` o compilando el proyecto entero (la versión portable no trae el servicio: Ajustes lo explica).
+- [ ] Si el servicio no está instalado: activa el Modo de acciones, ve a Ajustes y pulsa «Instalar el servicio».
+  - Sale la vista previa, confirmas y Windows pide permiso de administrador.
+  - Al aceptar, el estado pasa a «En marcha». Si dices que no, el mensaje dice que no se ha cambiado nada.
+- [ ] Si está instalado pero parado, el botón dice «Ponerlo en marcha» y funciona igual.
+- [ ] En el registro de acciones aparece la instalación.
+
+---
+
 ## Fase 5: más cómoda
 
 ### Bienvenida del primer arranque

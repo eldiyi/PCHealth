@@ -18,6 +18,8 @@ public partial class App : Application
     ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows)
     ///   --informe ruta.html|ruta.md   guarda el informe al terminar el análisis
     ///   --ligero si|no          fuerza el modo ligero (por defecto, según la memoria y el disco del equipo)
+    ///   --bandeja               arranca escondida en la bandeja (así se abre con Windows)
+    /// Sin --tema ni --ligero mandan los de Ajustes. Solo puede haber una abierta: abrir otra enseña la que ya estaba.
     /// </summary>
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -30,6 +32,12 @@ public partial class App : Application
             Shutdown((int)PCHealth.Core.Actions.RestorePoints.CreateAsAdmin(description, DateTime.Now).Outcome);
             return;
         }
+        // Igual para instalar o poner en marcha el servicio desde Ajustes.
+        if (e.Args is [PCHealth.Core.Service.ServiceSetup.InstallArgument or PCHealth.Core.Service.ServiceSetup.StartArgument, ..])
+        {
+            Shutdown(PCHealth.Core.Service.ServiceSetup.RunAsAdmin(e.Args[0], e.Args.Length > 1 ? e.Args[1] : null));
+            return;
+        }
 
         string? Arg(string name)
         {
@@ -37,14 +45,18 @@ public partial class App : Application
             return i >= 0 && i + 1 < e.Args.Length ? e.Args[i + 1] : null;
         }
 
-        Theme.ThemeManager.Initialize(Arg("--tema")?.ToLowerInvariant() switch
+        var capture = Arg("--captura");
+        var trayOnly = capture is null && e.Args.Contains(PCHealth.Core.Startup.WindowsStartup.TrayArgument, StringComparer.OrdinalIgnoreCase);
+        if (capture is null && !ClaimSingleInstance(e.Args.Contains(RestartArgument), showExisting: !trayOnly))
         {
-            "claro" or "light" => Theme.AppTheme.Light,
-            "oscuro" or "dark" => Theme.AppTheme.Dark,
-            _ => Theme.AppTheme.System,
-        });
+            Shutdown();
+            return;
+        }
 
-        Light = Arg("--ligero")?.ToLowerInvariant() switch
+        var settings = PCHealth.Core.Actions.AppSettings.Load();
+        Theme.ThemeManager.Initialize(Theme.ThemeManager.Parse(Arg("--tema") ?? settings.Theme));
+
+        Light = (Arg("--ligero") ?? settings.LightMode)?.ToLowerInvariant() switch
         {
             "si" or "sí" => new PCHealth.Core.Performance.LightMode(true, "se ha pedido al abrir la aplicación"),
             "no" => PCHealth.Core.Performance.LightMode.Off,
@@ -53,16 +65,23 @@ public partial class App : Application
 
         var window = new MainWindow();
         MainWindow = window;
-        window.Show();
+        SessionEnding += (_, _) => window.AllowExit(); // al apagar o cerrar sesión, sin quedarse en la bandeja
+        if (!trayOnly) window.Show();
 
         var tab = Arg("--pestana");
         var scan = Arg("--escanear");
-        var capture = Arg("--captura");
 
         if (capture is null)
         {
             window.EnableTray();
+            WatchShowRequests(window);
+            RepairStartupCommand();
             if (window.DataContext is ViewModels.MainViewModel main) _ = main.CheckForUpdatesAsync();
+        }
+        if (trayOnly)
+        {
+            window.StartInTray();
+            return;
         }
         await window.StartupAsync(tab, scan);
         if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
@@ -96,6 +115,76 @@ public partial class App : Application
                 await window.CaptureAsync(health);
             }
             Shutdown();
+        }
+    }
+
+    /// <summary>Al relanzarse como administrador: espera a que se cierre la copia anterior.</summary>
+    public const string RestartArgument = "--reinicio";
+
+    private const string InstanceName = @"Local\PCHealth.App", ShowSignalName = @"Local\PCHealth.App.Mostrar";
+    private static Mutex? _instance;
+    private static EventWaitHandle? _showSignal;
+
+    /// <summary>
+    /// Solo una PCHealth abierta a la vez (si no, habría dos iconos en la bandeja). Si ya hay otra, se le pide que
+    /// enseñe su ventana (salvo al arrancar con Windows) y esta se cierra.
+    /// </summary>
+    private static bool ClaimSingleInstance(bool afterRestart, bool showExisting)
+    {
+        try
+        {
+            _instance = new Mutex(false, InstanceName);
+            bool owned;
+            try
+            {
+                owned = _instance.WaitOne(afterRestart ? TimeSpan.FromSeconds(10) : TimeSpan.Zero);
+            }
+            catch (AbandonedMutexException)
+            {
+                owned = true; // la anterior se cerró de golpe
+            }
+            if (owned) return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // La otra está abierta como administrador y esta no puede ni mirarla: hay otra.
+        }
+
+        if (!showExisting) return false;
+        if (EventWaitHandle.TryOpenExisting(ShowSignalName, out var signal))
+        {
+            using (signal) signal.Set();
+            return false;
+        }
+        return true; // no se le puede avisar (p. ej. es de administrador): mejor abrir esta que no enseñar nada
+    }
+
+    /// <summary>Cuando otra copia pide enseñar la ventana (se ha vuelto a abrir PCHealth), se trae al frente.</summary>
+    private void WatchShowRequests(MainWindow window)
+    {
+        try
+        {
+            _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
+            ThreadPool.RegisterWaitForSingleObject(_showSignal,
+                (_, _) => Dispatcher.BeginInvoke(window.ShowFromTray), null, Timeout.Infinite, executeOnlyOnce: false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException)
+        {
+            // Sin aviso entre copias: abrir otra solo la cerrará.
+        }
+    }
+
+    /// <summary>Si «Arrancar con Windows» apunta a una copia que ya no está (versión portable anterior), pasa a esta.</summary>
+    private static void RepairStartupCommand()
+    {
+        try
+        {
+            if (Environment.ProcessPath is { } exe)
+                PCHealth.Core.Startup.WindowsStartup.Repair(PCHealth.Core.Startup.WindowsStartup.CurrentUser, exe, File.Exists);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // Sin acceso al registro: se queda como estaba.
         }
     }
 }
