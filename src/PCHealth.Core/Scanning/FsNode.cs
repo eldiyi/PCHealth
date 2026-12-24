@@ -19,7 +19,7 @@ public sealed class FsNode
     }
 
     public string Name { get; }
-    public FsNode? Parent { get; }
+    public FsNode? Parent { get; private set; }
     public bool IsDirectory { get; }
 
     /// <summary>Tamaño lógico en bytes. En carpetas, la suma de todo su contenido.</summary>
@@ -36,6 +36,15 @@ public sealed class FsNode
     /// <summary>No se pudo leer el contenido de la carpeta (normalmente por permisos).</summary>
     public bool IsInaccessible { get; internal set; }
 
+    /// <summary>
+    /// Archivo de OneDrive (u otro servicio en la nube) que solo está en la nube: no ocupa espacio en el disco,
+    /// así que su <see cref="Size"/> es 0 y su tamaño real se guarda en <see cref="CloudSize"/>.
+    /// </summary>
+    public bool IsCloudOnly => CloudSize > 0;
+
+    /// <summary>Tamaño del archivo en la nube cuando no está descargado; 0 en el resto.</summary>
+    public long CloudSize { get; internal init; }
+
     /// <summary>Hijos ordenados de mayor a menor tamaño.</summary>
     public IReadOnlyList<FsNode> Children => ChildList ?? NoChildren;
 
@@ -43,14 +52,17 @@ public sealed class FsNode
     {
         get
         {
-            if (IsDirectory) return string.Empty;
+            if (IsDirectory || IsVirtual) return string.Empty;
             var dot = Name.LastIndexOf('.');
             return dot <= 0 || dot == Name.Length - 1 ? "(sin extensión)" : Name[dot..].ToLowerInvariant();
         }
     }
 
-    /// <summary>Nodo agrupador sin carpeta real detrás (p. ej. "Todos los discos").</summary>
+    /// <summary>Nodo sin carpeta ni archivo real detrás ("Todos los discos" o el espacio que no se ve).</summary>
     public bool IsVirtual { get; internal init; }
+
+    /// <summary>El bloque de "espacio que no se ve" de una unidad (ver <see cref="UnseenSpace"/>).</summary>
+    public bool IsUnseen => IsVirtual && !IsDirectory;
 
     /// <summary>Ruta completa reconstruida desde la raíz (no se guarda para ahorrar memoria).</summary>
     public string FullPath => Parent is null || Parent.IsVirtual ? Name : Path.Combine(Parent.FullPath, Name);
@@ -67,6 +79,32 @@ public sealed class FsNode
         {
             p.Size -= Size;
             p.FileCount -= files;
+        }
+    }
+
+    /// <summary>
+    /// Sustituye el contenido de esta carpeta por el de un análisis nuevo de la misma carpeta
+    /// (<paramref name="fresh"/>, que queda vacío) y corrige los tamaños de las carpetas de arriba.
+    /// </summary>
+    public void ReplaceContents(FsNode fresh)
+    {
+        if (!IsDirectory || IsVirtual || !fresh.IsDirectory)
+            throw new ArgumentException("Solo se puede volver a analizar una carpeta real", nameof(fresh));
+        long size = fresh.Size - Size, files = fresh.FileCount - FileCount;
+
+        var children = fresh.ChildList ?? [];
+        foreach (var c in children) c.Parent = this;
+        fresh.ChildList = null;
+        ChildList = children;
+        Size = fresh.Size;
+        FileCount = fresh.FileCount;
+        IsInaccessible = fresh.IsInaccessible;
+
+        for (var p = Parent; p is not null; p = p.Parent)
+        {
+            p.Size += size;
+            p.FileCount += files;
+            p.ChildList?.Sort(static (a, b) => b.Size.CompareTo(a.Size));
         }
     }
 

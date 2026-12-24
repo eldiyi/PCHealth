@@ -36,9 +36,12 @@ public sealed record DuplicateGroupRow(string Header, string Detail, IReadOnlyLi
 /// <param name="Node">La carpeta node_modules en el árbol analizado, para quitarla al borrarla.</param>
 public sealed record JunkRow(string Name, string Category, string SizeText, string SafetyText, Brush SafetyBrush,
     string Description, string HowTo, string Path, string Detail,
-    IReadOnlyList<string> Folders, bool DeleteWholeFolder = false, FsNode? Node = null)
+    IReadOnlyList<string> Folders, bool DeleteWholeFolder = false, FsNode? Node = null, bool OpensWindowsCleanup = false)
 {
     public bool CanClean => Folders.Count > 0;
+
+    /// <summary>Se limpia desde Configuración › Almacenamiento (Windows pide los permisos que hagan falta).</summary>
+    public bool ShowWindowsCleanup => OpensWindowsCleanup && !CanClean;
     public string CleanText => DeleteWholeFolder ? "Borrar…" : "Vaciar…";
 }
 
@@ -193,12 +196,15 @@ public sealed partial class SpaceViewModel
         {
             var sw = Stopwatch.StartNew();
             var items = await Task.Run(() => KnownLocations.Measure());
+            // Lo que es del sistema solo se vacía desde aquí siendo administrador; si no, lo hace Windows.
+            var admin = PCHealth.Core.Smart.SmartReader.IsAdministrator();
             _junkRows = items.Select(i => new JunkRow(i.Location.Name, i.Location.Category, ByteSize.Format((ulong)i.Bytes),
                 SafetyLabel(i.Location.Safety), SafetyBrush(i.Location.Safety), i.Location.Description, i.Location.HowTo,
                 i.Paths[0], $"{i.Files:N0} archivos · {i.PathText}",
-                i.Location.Safety == CleanupSafety.Safe
+                i.Location.Safety == CleanupSafety.Safe && (admin || !i.Location.NeedsAdmin)
                     ? i.Paths.Select(p => Environment.ExpandEnvironmentVariables(p)).Where(Directory.Exists).ToList()
-                    : [])).ToList();
+                    : [],
+                OpensWindowsCleanup: i.Location.WindowsCleanup)).ToList();
             ShowJunk();
             var safe = items.Where(i => i.Location.Safety == CleanupSafety.Safe).Sum(i => i.Bytes);
             JunkStatus = $"{ByteSize.Format((ulong)items.Sum(i => i.Bytes))} en {items.Count} ubicaciones · " +
@@ -296,28 +302,7 @@ public sealed partial class SpaceViewModel
     {
         var parent = node.Parent;
         node.Detach();
-        SelectedNode = null;
-        var root = TreemapRoot;
-        TreemapRoot = null;
-        TreemapRoot = root is not null && root.IsAttached ? root : parent;
-        foreach (var group in Duplicates.ToList())
-        {
-            var left = group.Files.Where(f => f.Node.IsAttached).ToList();
-            if (left.Count == group.Files.Count) continue;
-            var i = Duplicates.IndexOf(group);
-            if (left.Count < 2) Duplicates.RemoveAt(i);
-            else Duplicates[i] = group with { Files = left };
-        }
-        if (_scanRoot is { } scanRoot)
-        {
-            TreeRoots.Clear();
-            var item = new FolderItemViewModel(scanRoot);
-            TreeRoots.Add(item);
-            item.IsExpanded = true;
-        }
-        RefreshFiles();
-        _nodeModuleRows = _nodeModuleRows.Where(r => r.Node is null || r.Node.IsAttached).ToList();
-        ShowJunk();
+        RefreshAfterTreeChange(parent ?? node);
     }
 
     /// <summary>Al terminar un análisis: rellena las listas que dependen del árbol.</summary>

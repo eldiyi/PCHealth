@@ -25,7 +25,14 @@ public sealed record KnownLocation(
     CleanupSafety Safety,
     string Description,
     string HowTo,
-    params string[] Paths);
+    params string[] Paths)
+{
+    /// <summary>Hace falta ser administrador para borrar lo que hay dentro.</summary>
+    public bool NeedsAdmin { get; init; }
+
+    /// <summary>El Liberador de espacio de Windows lo limpia (y pide permisos él mismo si hacen falta).</summary>
+    public bool WindowsCleanup { get; init; }
+}
 
 /// <summary>Una ubicación conocida que existe en este equipo, con lo que ocupa.</summary>
 public sealed record JunkItem(KnownLocation Location, IReadOnlyList<string> Paths, long Bytes, long Files, DateTime? NewestWriteUtc)
@@ -51,31 +58,31 @@ public static class KnownLocations
         new("temp.windows", "Archivos temporales de Windows", Windows, CleanupSafety.Safe,
             "Temporales de servicios e instalaciones del sistema.",
             "Configuración → Sistema → Almacenamiento → Archivos temporales.",
-            @"%SystemRoot%\Temp"),
+            @"%SystemRoot%\Temp") { NeedsAdmin = true, WindowsCleanup = true },
         new("windows-update", "Descargas de Windows Update", Windows, CleanupSafety.Safe,
             "Actualizaciones ya descargadas. Una vez instaladas no hacen falta.",
             "Configuración → Sistema → Almacenamiento → Archivos temporales → «Limpieza de Windows Update».",
-            @"%SystemRoot%\SoftwareDistribution\Download"),
+            @"%SystemRoot%\SoftwareDistribution\Download") { NeedsAdmin = true, WindowsCleanup = true },
         new("delivery-optimization", "Optimización de distribución", Windows, CleanupSafety.Safe,
             "Copias de actualizaciones que Windows comparte con otros equipos.",
             "Configuración → Sistema → Almacenamiento → Archivos temporales → «Archivos de optimización de distribución».",
-            @"%SystemRoot%\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"),
+            @"%SystemRoot%\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache") { NeedsAdmin = true, WindowsCleanup = true },
         new("windows-old", "Instalación anterior de Windows (Windows.old)", Windows, CleanupSafety.Review,
             "La versión de Windows que tenías antes de la última actualización grande. Solo sirve para volver atrás.",
             "Si todo funciona bien: Configuración → Sistema → Almacenamiento → Archivos temporales → «Instalaciones anteriores de Windows». Windows la borra sola a los 10 días.",
-            @"%SystemDrive%\Windows.old"),
+            @"%SystemDrive%\Windows.old") { NeedsAdmin = true, WindowsCleanup = true },
         new("memory-dump", "Volcado de memoria completo (MEMORY.DMP)", Windows, CleanupSafety.Review,
             "Copia de la memoria del último pantallazo azul. Solo sirve para analizar ese fallo.",
             "Si no vas a analizarlo: Configuración → Sistema → Almacenamiento → Archivos temporales → «Archivos de volcado de memoria de errores del sistema».",
-            @"%SystemRoot%\MEMORY.DMP"),
+            @"%SystemRoot%\MEMORY.DMP") { NeedsAdmin = true, WindowsCleanup = true },
         new("minidumps", "Minivolcados de pantallazos azules", Windows, CleanupSafety.Review,
             "Un archivo pequeño por cada pantallazo azul. Ocupan poco, pero sirven para saber qué falló.",
             "Puedes borrarlos cuando el problema esté resuelto.",
-            @"%SystemRoot%\Minidump"),
+            @"%SystemRoot%\Minidump") { NeedsAdmin = true, WindowsCleanup = true },
         new("error-reports", "Informes de errores", Windows, CleanupSafety.Safe,
             "Informes y volcados que Windows guarda cuando un programa se cierra de golpe.",
             "Configuración → Sistema → Almacenamiento → Archivos temporales → «Archivos de informe de errores de Windows».",
-            @"%ProgramData%\Microsoft\Windows\WER", @"%LOCALAPPDATA%\CrashDumps"),
+            @"%ProgramData%\Microsoft\Windows\WER", @"%LOCALAPPDATA%\CrashDumps") { WindowsCleanup = true },
         new("hiberfil", "Archivo de hibernación (hiberfil.sys)", Windows, CleanupSafety.Manage,
             "Guarda la memoria al hibernar y para el inicio rápido. Ocupa una parte importante de tu RAM.",
             "Si no usas la hibernación, «powercfg /h off» en una consola de administrador lo elimina (también desactiva el inicio rápido). «powercfg /h /type reduced» lo reduce a la mitad.",

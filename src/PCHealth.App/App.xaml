@@ -13,6 +13,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <local:NotConverter x:Key="Not"/>
         <local:NotVisibilityConverter x:Key="NotVis"/>
+        <local:AllTrueToVisibilityConverter x:Key="AllTrueToVis"/>
 
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>

@@ -130,6 +130,7 @@ public sealed partial class SpaceViewModel : ObservableObject
         {
             var n = HoveredNode ?? SelectedNode;
             if (n is null) return "Pasa el ratón por el mapa. Doble clic: entrar en la carpeta · clic derecho: más opciones · Retroceso: subir.";
+            if (DescribeSpecial(n) is { } special) return special;
             var kind = n.IsDirectory ? $"carpeta, {n.FileCount:N0} archivos" : n.Extension;
             return $"{n.FullPath}   ·   {ByteSize.Format((ulong)n.Size)}   ·   {kind}";
         }
@@ -334,6 +335,7 @@ public sealed partial class SpaceViewModel : ObservableObject
     private void ShowResult(ScanResult r, DiskScanner scanner)
     {
         var root = r.Root;
+        ExplainResult(r);
         var stats = SpaceAnalysis.ByExtension(root);
 
         var colors = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);

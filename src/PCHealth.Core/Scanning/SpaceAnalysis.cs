@@ -15,7 +15,7 @@ public static class SpaceAnalysis
             var n = stack.Pop();
             if (!n.IsDirectory)
             {
-                yield return n;
+                if (!n.IsVirtual) yield return n; // el espacio que no se ve no es un archivo
                 continue;
             }
             foreach (var c in n.Children) stack.Push(c);
