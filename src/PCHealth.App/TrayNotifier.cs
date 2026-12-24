@@ -19,7 +19,8 @@ internal sealed class TrayNotifier : IDisposable
 
     /// <param name="summary">Líneas informativas del menú (nota, espacio libre); se leen cada vez que se abre.</param>
     /// <param name="check">«Revisar mi PC»: vuelve a hacer el diagnóstico y lo enseña.</param>
-    public TrayNotifier(Action open, Action check, Action exit, Func<IReadOnlyList<string>> summary)
+    /// <param name="settings">«Ajustes»: abre la ventana en Ajustes.</param>
+    public TrayNotifier(Action open, Action check, Action settings, Action exit, Func<IReadOnlyList<string>> summary)
     {
         _image = CreateIcon();
         var menu = new Forms.ContextMenuStrip();
@@ -28,6 +29,7 @@ internal sealed class TrayNotifier : IDisposable
         menu.Items.Add(infoSeparator);
         menu.Items.Add("Abrir PCHealth", null, (_, _) => open());
         menu.Items.Add("Revisar mi PC", null, (_, _) => check());
+        menu.Items.Add("Ajustes", null, (_, _) => settings());
         menu.Opening += (_, _) =>
         {
             // Las líneas de información van arriba, sin poder pulsarse, y se rehacen con los datos del momento.
@@ -64,6 +66,9 @@ internal sealed class TrayNotifier : IDisposable
         if (text.Length > 255) text = text[..254] + "…";
         _icon.ShowBalloonTip(10_000, title, text, worst == HealthLevel.Bad ? Forms.ToolTipIcon.Error : Forms.ToolTipIcon.Warning);
     }
+
+    /// <summary>Notificación informativa (no un aviso del equipo).</summary>
+    public void ShowInfo(string title, string text) => _icon.ShowBalloonTip(8_000, title, text, Forms.ToolTipIcon.Info);
 
     public void Dispose()
     {

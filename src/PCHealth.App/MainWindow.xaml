@@ -1995,5 +1995,144 @@
                 </Border>
             </Grid>
         </TabItem>
+        <!-- Ajustes: sin pestaña en la cabecera; se abre con el engranaje o desde el icono de la bandeja. -->
+        <TabItem Header="Ajustes" Visibility="Collapsed" DataContext="{Binding Settings}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="1280" HorizontalAlignment="Left" Margin="0,0,8,0">
+                    <StackPanel.Resources>
+                        <Style x:Key="SettingNote" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Margin" Value="26,2,0,12"/>
+                            <Setter Property="LineHeight" Value="18"/>
+                        </Style>
+                        <Style x:Key="HiddenWhenNull" TargetType="FrameworkElement">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Resources>
+
+                    <TextBlock Text="Ajustes" Style="{StaticResource SectionTitle}" FontSize="20" Margin="0,0,0,4" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock Text="Los cambios se guardan solos al momento." Style="{StaticResource Caption}" Margin="0,0,0,14"/>
+
+                    <Border Margin="0,0,0,12" Padding="14,10" CornerRadius="8" Background="{DynamicResource AccentSoftBrush}"
+                            Tag="{Binding Message}" Style="{StaticResource HiddenWhenNull}">
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                            <!-- Al encender el equipo -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Al encender el equipo" Style="{StaticResource SectionTitle}"/>
+                                    <CheckBox Content="Abrir PCHealth en la bandeja al iniciar Windows" IsChecked="{Binding StartWithWindows}"
+                                              IsEnabled="{Binding StartupAvailable}"/>
+                                    <TextBlock Style="{StaticResource SettingNote}"
+                                               Margin="26,2,0,0" Text="Se abre escondido junto al reloj, sin ventana, y revisa el equipo un par de veces al día. Si algo empeora (el disco se llena, una temperatura sube), te avisa. Apenas gasta memoria."/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Al cerrar la ventana -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Al cerrar la ventana" Style="{StaticResource SectionTitle}"/>
+                                    <CheckBox Content="Seguir en la bandeja en vez de cerrarse" IsChecked="{Binding KeepInTray}"/>
+                                    <TextBlock Style="{StaticResource SettingNote}"
+                                               Margin="26,2,0,0" Text="La cruz solo esconde la ventana y PCHealth sigue vigilando. Para cerrarlo del todo: clic derecho en el icono de la bandeja y «Salir»."/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Avisos -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Avisos" Style="{StaticResource SectionTitle}"/>
+                                    <CheckBox Content="Avisarme con una notificación cuando algo empeore" IsChecked="{Binding TrayNotifications}"/>
+                                    <TextBlock Style="{StaticResource SettingNote}"
+                                               Text="Por ejemplo, si el disco se va llenando o el equipo tarda cada vez más en arrancar. Solo avisa una vez por cada cosa."/>
+                                    <CheckBox Content="Comprobar si hay una versión nueva de PCHealth" IsChecked="{Binding CheckForUpdates}"/>
+                                    <TextBlock Style="{StaticResource SettingNote}" Margin="26,2,0,0"
+                                               Text="Una vez al abrir. Si la hay, aparece un enlace arriba a la derecha; nunca se instala sola."/>
+                                </StackPanel>
+                            </Border>
+
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                            <!-- Apariencia -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.ColumnSpan="2" Text="Apariencia" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Grid.Row="1" Text="Tema" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                    <ComboBox Grid.Row="1" Grid.Column="1" Width="260" HorizontalAlignment="Left"
+                                              ItemsSource="{Binding ThemeOptions}" SelectedIndex="{Binding ThemeIndex}"/>
+                                    <TextBlock Grid.Row="2" Text="Modo ligero" VerticalAlignment="Center" Margin="0,12,16,0"/>
+                                    <ComboBox Grid.Row="2" Grid.Column="1" Width="260" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                              ItemsSource="{Binding LightModeOptions}" SelectedIndex="{Binding LightModeIndex}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource SettingNote}" Margin="0,6,0,0"
+                                               Text="{Binding LightModeNote, StringFormat='Para equipos con poca memoria o disco duro: menos animaciones y sensores más espaciados. {0}'}"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Servicio en segundo plano -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Servicio en segundo plano" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Margin="0,0,0,6">
+                                        <Run Text="Estado:" Foreground="{DynamicResource MutedBrush}"/>
+                                        <Run Text="{Binding ServiceStatus, Mode=OneWay}" FontWeight="SemiBold"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding ServiceExplanation}" TextWrapping="Wrap" LineHeight="20"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding SetUpServiceCommand}"
+                                                Content="{Binding ServiceButtonText}" Visibility="{Binding HasServiceButton, Converter={StaticResource BoolToVis}}"
+                                                ToolTip="Windows te pedirá permiso de administrador solo para este paso"/>
+                                        <ProgressBar IsIndeterminate="True" Width="120" Height="4" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                     Visibility="{Binding ServiceBusy, Converter={StaticResource BoolToVis}}"/>
+                                        <Button Style="{StaticResource LinkButton}" Command="{Binding OpenReleasesCommand}" VerticalAlignment="Center"
+                                                Visibility="{Binding ShowReleasesLink, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Descargar el instalador"/>
+                                                <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Tus datos -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="Abrir la carpeta de datos"
+                                            VerticalAlignment="Center" Margin="16,0,0,0" Command="{Binding OpenDataFolderCommand}"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Tus datos" Style="{StaticResource SectionTitle}"/>
+                                        <TextBlock TextWrapping="Wrap" LineHeight="20"
+                                                   Text="Todo se queda en este equipo: ajustes, historial de mediciones y registro de acciones. PCHealth no envía nada a ningún sitio."/>
+                                        <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
     </TabControl>
 </Window>

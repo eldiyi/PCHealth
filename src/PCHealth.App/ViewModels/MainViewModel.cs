@@ -14,7 +14,7 @@ namespace PCHealth.App.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>Índices de las pestañas, en el orden del XAML.</summary>
-    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, SensorsTab = 3, ChromiumTab = 4, SpaceTab = 5, UpdatesTab = 6;
+    public const int OverviewTab = 0, DiagnosticsTab = 1, HealthTab = 2, SensorsTab = 3, ChromiumTab = 4, SpaceTab = 5, UpdatesTab = 6, SettingsTab = 7;
 
     public OverviewViewModel Overview { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
@@ -23,6 +23,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ChromiumAppsViewModel Chromium { get; } = new();
     public SpaceViewModel Space { get; } = new();
     public UpdatesViewModel Updates { get; } = new();
+    public SettingsViewModel Settings { get; } = new();
     public ActionsService Actions => ActionsService.Instance;
 
     public MainViewModel()
@@ -68,6 +69,7 @@ public sealed partial class MainViewModel : ObservableObject
         "navegadores" => ChromiumTab,
         "espacio" => SpaceTab,
         "actualizaciones" => UpdatesTab,
+        "ajustes" => SettingsTab,
         _ => OverviewTab,
     };
 
@@ -116,8 +118,18 @@ public sealed partial class MainViewModel : ObservableObject
         if (Update is { } u) Process.Start(new ProcessStartInfo(u.PageUrl) { UseShellExecute = true })?.Dispose();
     }
 
-    /// <summary>Si hay icono en la bandeja para avisar. Sin él, los avisos nuevos no se dan por notificados.</summary>
+    /// <summary>Si hay icono en la bandeja para avisar. Sin él (o con los avisos apagados en Ajustes), los avisos nuevos no se dan por notificados.</summary>
     public bool NotificationsEnabled { get; set; }
+
+    /// <summary>Cuándo terminó la última revisión del equipo (para las revisiones desde la bandeja).</summary>
+    public DateTime? LastRefresh { get; private set; }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        Settings.Refresh();
+        SelectedTab = SettingsTab;
+    }
 
     /// <summary>Tras guardar el historial; la ventana lo usa para las notificaciones.</summary>
     public event EventHandler<HistoryResult>? HistoryUpdated;
@@ -127,6 +139,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Sensors.SetVisible(WindowVisible && value == SensorsTab);
         if (value == SensorsTab) _ = Sensors.StartAsync();
+        if (value == SettingsTab) Settings.Refresh();
         // Buscar no instala nada: la primera vez que se abre la pestaña se pregunta a winget sin esperar a que se pulse.
         if (value == UpdatesTab && !Updates.HasChecked && Updates.CheckCommand.CanExecute(null)) Updates.CheckCommand.Execute(null);
     }
@@ -168,7 +181,8 @@ public sealed partial class MainViewModel : ObservableObject
             var report = ShowReport()!;
 
             // Medición del día en el historial (SQLite) y tendencias de los últimos 30 días.
-            var history = await Task.Run(() => HistoryService.RecordAndAnalyze(ctx, report, markNotified: NotificationsEnabled));
+            var history = await Task.Run(() => HistoryService.RecordAndAnalyze(ctx, report,
+                markNotified: NotificationsEnabled && AppSettings.Load().TrayNotifications));
             Overview.LoadHistory(history);
             Health.LoadHistory(history);
             HistoryUpdated?.Invoke(this, history);
@@ -176,6 +190,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         finally
         {
+            LastRefresh = DateTime.Now;
             IsLoading = false;
         }
     }
@@ -188,7 +203,7 @@ public sealed partial class MainViewModel : ObservableObject
         ServiceState.Running => "Servicio en segundo plano en marcha, pero no ha respondido" + (ServiceClient.Default.LastError is { } e ? $" ({e})." : "."),
         ServiceState.NotInstalled =>
             "Con el servicio en segundo plano, PCHealth mediría a diario aunque no lo abras y leería todo sin pedir administrador. " +
-            "Para instalarlo: «pchealth servicio instalar» en una consola de administrador.",
+            "Puedes instalarlo en Ajustes.",
         _ => $"Servicio en segundo plano {ServiceInstallation.Describe(state)}.",
     };
 
@@ -220,7 +235,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+            var psi = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" };
+            psi.ArgumentList.Add(App.RestartArgument); // espera a que se cierre esta para no chocar con «solo una a la vez»
+            Process.Start(psi)?.Dispose();
+            if (Application.Current.MainWindow is MainWindow window) window.AllowExit(); // aunque esté puesto seguir en la bandeja
             Application.Current.Shutdown();
         }
         catch (Win32Exception)
