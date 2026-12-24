@@ -14,6 +14,7 @@ public partial class App : Application
     ///   --pestana resumen|diagnostico|salud|sensores|navegadores|espacio pestaña inicial
     ///   --escanear ruta         lanza el análisis de espacio al arrancar
     ///   --subpestana archivos|duplicados|basura   abre esa subpestaña de Espacio y la ejecuta
+    ///   --subpestana red [--probar]   con --pestana sensores: abre «Red e Internet» (y lanza la prueba de conexión)
     ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows)
     ///   --informe ruta.html|ruta.md   guarda el informe al terminar el análisis
     ///   --ligero si|no          fuerza el modo ligero (por defecto, según la memoria y el disco del equipo)
@@ -65,7 +66,13 @@ public partial class App : Application
         }
         await window.StartupAsync(tab, scan);
         if (Arg("--subpestana") is { } tool) await window.SpaceToolAsync(tool);
-        if (tab is "sensores" && window.DataContext is ViewModels.MainViewModel svm)
+        if (tab is "sensores" && Arg("--subpestana") is "red" && window.DataContext is ViewModels.MainViewModel nvm)
+        {
+            nvm.Sensors.SubTab = ViewModels.SensorsViewModel.NetworkSubTab;
+            await nvm.Sensors.Network.RefreshAsync();
+            if (e.Args.Contains("--probar")) await nvm.Sensors.Network.CheckConnectionCommand.ExecuteAsync(null);
+        }
+        else if (tab is "sensores" && window.DataContext is ViewModels.MainViewModel svm)
             await svm.Sensors.WarmUpAsync(int.TryParse(Arg("--segundos"), out var secs) ? secs : 15);
         if (tab is "actualizaciones" && window.DataContext is ViewModels.MainViewModel uvm)
             while (!uvm.Updates.HasChecked && uvm.Updates.IsChecking) await Task.Delay(250);

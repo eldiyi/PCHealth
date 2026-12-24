@@ -7,6 +7,10 @@ namespace PCHealth.Core.History;
 /// <summary>Convierte un análisis (datos del equipo + diagnóstico) en la medición del día.</summary>
 public static class HistoryRecorder
 {
+    /// <summary>Cómo se identifica un disco en el historial. Sin número de serie no se puede seguir de un día a otro.</summary>
+    public static string SerialKey(PhysicalDiskInfo disk) =>
+        string.IsNullOrWhiteSpace(disk.SerialNumber) ? $"{disk.Model}#{disk.DiskNumber}" : disk.SerialNumber.Trim();
+
     public static HistorySnapshot Capture(DiagnosticContext ctx, DiagnosticReport report, DateTime? now = null)
     {
         var findings = report.Findings
@@ -31,8 +35,7 @@ public static class HistoryRecorder
         foreach (var disk in ctx.Inventory.Disks)
         {
             if (ctx.SmartFor(disk.DiskNumber) is not { IsAvailable: true } r) continue;
-            // Sin número de serie no se puede seguir el disco de un día a otro.
-            var serial = string.IsNullOrWhiteSpace(disk.SerialNumber) ? $"{disk.Model}#{disk.DiskNumber}" : disk.SerialNumber.Trim();
+            var serial = SerialKey(disk);
             smart.AddRange(Metrics(r).Select(m => new SmartSample(serial, disk.Model, m.Metric, m.Value)));
         }
 

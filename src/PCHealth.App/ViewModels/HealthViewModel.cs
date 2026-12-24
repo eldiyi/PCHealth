@@ -34,7 +34,7 @@ public sealed partial class HealthViewModel : ObservableObject
         Disks.Clear();
         foreach (var d in inv.Disks)
             Disks.Add(new DiskCardViewModel(d, ctx.SmartFor(d.DiskNumber),
-                inv.Volumes.Where(v => v.DiskNumber == d.DiskNumber)));
+                inv.Volumes.Where(v => v.DiskNumber == d.DiskNumber), ctx.Storage.PcieLinks.GetValueOrDefault(d.DiskNumber)));
         SelectedDisk = Disks.FirstOrDefault(d => d.Number == previous) ?? Disks.FirstOrDefault();
         if (_history is not null) foreach (var d in Disks) d.ApplyHistory(_history);
     }

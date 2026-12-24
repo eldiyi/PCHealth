@@ -75,6 +75,7 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         new Checks.RuntimesCheck(),
         new Checks.BatteryCheck(),
         new Checks.WindowsSettingsCheck(),
+        new Checks.NetworkCheck(),
         new Checks.GpuDriverCheck(),
         new Checks.UpdatesCheck(),
         new Checks.SecurityCheck(),

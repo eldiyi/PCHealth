@@ -44,13 +44,16 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
   | Espacio | Espacio libre, basura conocida |
   | Arranque | Tiempo de arranque y culpables, programas al iniciar sesión (sin duplicados ni componentes de Windows), tareas programadas frecuentes |
   | Aplicaciones | Chromium/Electron incrustado y desactualizado, runtimes sin soporte o repetidos (.NET sin soporte solo informa), aplicaciones que fallan |
-  | Sistema | Pantallazos azules (código explicado), apagados bruscos (aparte los de suspensión o hibernación), errores WHEA, batería, controlador de la gráfica, opciones de Windows |
+  | Sistema | Pantallazos azules (código explicado), apagados bruscos (aparte los de suspensión o hibernación), errores WHEA, batería, controlador de la gráfica, opciones de Windows, red (cable a 100 Mb/s, Wi-Fi con poca señal o de estándar antiguo) |
   | Seguridad | Windows Update y reinicios pendientes, antivirus y firewall, **copias de seguridad** (OneDrive, Historial de archivos, puntos de restauración) |
 
 ### Salud del hardware
 - Inventario: CPU, RAM, GPU, discos físicos (tipo, bus) y volúmenes.
 - SMART detallado con explicación de cada atributo; NVMe sin administrador (IOCTL), SATA con administrador o a través del servicio.
 - Anillo de vida del disco, evolución de cada volumen y filtro «solo importantes».
+- Vida restante en tiempo: en los SSD, cuánto le queda a tu ritmo de uso («A tu ritmo, le quedan unos 9 años»), con el desgaste y las horas al día del historial; en los discos mecánicos, cuánto tiempo llevan encendidos y desde cuándo conviene vigilarlos.
+- Discos USB externos: lee su SMART a través de la caja o el adaptador USB a SATA (SAT, como CrystalDiskInfo); los adaptadores USB a NVMe no lo permiten.
+- Prueba de velocidad de cada disco: lectura y escritura de archivos grandes y lectura de archivos pequeños, comparadas con lo normal para su tipo y conexión (USB 2.0, SATA II, enlace PCIe), con el motivo si va lento. Usa un archivo temporal (1 GB, 256 MB en modo ligero) que se borra al terminar.
 
 ### Sensores
 - Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos. Con dos gráficas, las tarjetas principales muestran la dedicada.
@@ -63,6 +66,10 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
   - La memoria es la privada, como en el Administrador de tareas.
   - Nombra con claridad los procesos de Windows que confunden y explica algunos, como la memoria comprimida o las máquinas virtuales.
   - Se abre desde «Ver qué la consume» en la tarjeta Memoria del Resumen.
+- **«Red e Internet»**: cada conexión activa (cable o Wi-Fi) con su velocidad con el router y, en Wi-Fi, la señal, la red y el estándar (Wi-Fi 4, 5, 6…), con consejos si algo frena.
+  - «Comprobar conexión»: lo que tardan en responder el router, Internet (1.1.1.1) y el DNS, y si se pierde algo, con un veredicto que dice dónde está el problema.
+  - «Medir velocidad de descarga»: baja un archivo de prueba de Cloudflare unos segundos (como mucho 100 MB, 25 en modo ligero) y explica qué da de sí esa velocidad.
+  - Solo se lee con la subpestaña delante; las pruebas solo se lanzan con su botón.
 
 ### Navegadores escondidos
 - Detecta aplicaciones con su propia copia de Chromium (Electron, CEF, Qt WebEngine, NW.js), en Archivos de programa, AppData, Steam, Epic y la Store.
@@ -84,6 +91,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Pregunta a winget qué programas del equipo tienen versión nueva (la primera vez que se abre la pestaña; buscar no instala nada).
 - Lista con casillas, versión instalada y nueva; «Actualizar» por fila o «Actualizar N seleccionadas» en una sola ventana de winget.
 - «Desinstalar» por fila, para quitar lo que ya no usas en vez de actualizarlo: abre el desinstalador del propio programa y, cuando el programa desaparece de «Aplicaciones instaladas», lo quita de la lista (si se cancela, se queda).
+- **Restos al desinstalar**: después, busca las carpetas que el programa ha dejado en AppData, ProgramData y Archivos de programa y ofrece enviarlas a la Papelera. Solo propone carpetas con el nombre del programa o de su carpeta de instalación; nunca la del fabricante entera, carpetas generales, lo que use otro programa instalado ni programas de Microsoft.
 - **«Qué trae»**: flecha que despliega un resumen de las novedades de la versión (de la ficha de winget, sin autores ni cambios internos) y enlace a las notas completas.
 
 ### Modo de acciones
@@ -105,7 +113,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 
 ### Línea de órdenes (`pchealth`)
 `diagnostico [--json]`, `navegadores [--json]`, `espacio C: [--top N] [--profundidad N] [--comparar]`, `basura`, `sensores`,
-`historial`, `acciones`, `servicio estado|instalar|desinstalar`, `version`.
+`historial`, `acciones`, `servicio estado|instalar|desinstalar`, `velocidad C: [--ligero]`, `red [--descarga] [--ligero]`, `version`.
 
 ---
 
@@ -179,6 +187,10 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Menos consumo: Sensores no lee nada si no está delante o la ventana está minimizada; el arranque gasta en torno a la mitad de CPU al reutilizar la búsqueda de apps con Chromium; los análisis automáticos van con prioridad baja; Espacio en disco usa un solo hilo en discos mecánicos; menos RAM en la app, el servicio y la línea de órdenes.
 - Modo ligero automático para equipos con 8 GB de memoria o menos, o con Windows en un disco mecánico.
 - Espacio en disco: el espacio que Windows da por ocupado y no se puede leer sale como «Espacio que no se ve» (bloque gris) con su explicación; los archivos de OneDrive solo en la nube ya no cuentan como ocupados; «Volver a analizar esta carpeta»; «Dejar solo en la nube» para carpetas de OneDrive; «Abrir en Windows» para las limpiezas que piden administrador.
+- Salud del hardware: vida restante de cada disco contada en tiempo, SMART de discos USB externos y prueba de velocidad explicada (también `pchealth velocidad C:`).
+- Sensores: nueva vista «Red e Internet», con la conexión (cable o Wi-Fi, señal y estándar), una prueba de conexión que dice si falla el router, Internet o el DNS y la velocidad de descarga (también `pchealth red`). El diagnóstico avisa de cables a 100 Mb/s y de Wi-Fi con poca señal o antiguo.
+- Actualizaciones: tras desinstalar un programa, ofrece enviar a la Papelera las carpetas que ha dejado.
+- Papelera: si algo no cabe en ella, Windows pregunta antes de borrarlo del todo.
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

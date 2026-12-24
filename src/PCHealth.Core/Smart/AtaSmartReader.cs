@@ -7,9 +7,11 @@ namespace PCHealth.Core.Smart;
 
 /// <summary>
 /// Lee los atributos SMART de discos ATA/SATA enviando el comando SMART (0xB0) al disco.
-/// Se prueban dos vías, igual que hace CrystalDiskInfo:
+/// Se prueban tres vías, igual que hace CrystalDiskInfo:
 ///   1. IOCTL_ATA_PASS_THROUGH (la más compatible con el driver estándar storahci).
 ///   2. SMART_RCV_DRIVE_DATA (interfaz antigua, aún soportada por algunos drivers).
+///   3. SAT: el comando ATA envuelto en un comando SCSI (ATA PASS-THROUGH de 12 bytes). Es lo que entienden
+///      la mayoría de cajas y adaptadores USB a SATA; los USB a NVMe usan órdenes propias de cada fabricante.
 /// </summary>
 internal static class AtaSmartReader
 {
@@ -71,7 +73,8 @@ internal static class AtaSmartReader
     {
         if (TryAtaPassThrough(h, feature, out var data, out var err1)) return data;
         if (TrySmartRcv(h, feature, out data, out var err2)) return data;
-        throw new Win32Exception(err1 != 0 ? err1 : err2);
+        if (TryScsiAtaPassThrough(h, feature, out data, out var err3)) return data;
+        throw new Win32Exception(err1 != 0 ? err1 : err2 != 0 ? err2 : err3);
     }
 
     // ---- Vía 1: ATA_PASS_THROUGH_EX (estructura de 48 bytes en x64) ----
@@ -103,6 +106,54 @@ internal static class AtaSmartReader
             return false;
         }
         data = buf[headerSize..];
+        return true;
+    }
+
+    // ---- Vía 3: SCSI_PASS_THROUGH con un CDB «ATA PASS-THROUGH (12)» (SAT, para discos USB) ----
+    internal const int ScsiHeaderSize = 56;  // sizeof(SCSI_PASS_THROUGH) en x64
+    internal const int ScsiSenseSize = 32;
+    internal const int ScsiDataOffset = ScsiHeaderSize + ScsiSenseSize;
+
+    /// <summary>La petición completa: cabecera SCSI_PASS_THROUGH, hueco para el «sense» y el sector de datos.</summary>
+    internal static byte[] BuildSatRequest(byte feature)
+    {
+        const byte SCSI_IOCTL_DATA_IN = 1;
+        var buf = new byte[ScsiDataOffset + SectorSize];
+        var s = buf.AsSpan();
+        BinaryPrimitives.WriteUInt16LittleEndian(s[0..], ScsiHeaderSize);    // Length
+        s[6] = 12;                                                           // CdbLength
+        s[7] = ScsiSenseSize;                                                // SenseInfoLength
+        s[8] = SCSI_IOCTL_DATA_IN;                                           // DataIn
+        BinaryPrimitives.WriteUInt32LittleEndian(s[12..], SectorSize);       // DataTransferLength
+        BinaryPrimitives.WriteUInt32LittleEndian(s[16..], 3);                // TimeOutValue (s)
+        BinaryPrimitives.WriteUInt64LittleEndian(s[24..], ScsiDataOffset);   // DataBufferOffset
+        BinaryPrimitives.WriteUInt32LittleEndian(s[32..], ScsiHeaderSize);   // SenseInfoOffset
+
+        // CDB (offset 36): 0xA1, protocolo 4 (PIO de lectura), T_DIR=1 BYT_BLOK=1 T_LENGTH=2 (en el contador de sectores),
+        // y los registros ATA como en las otras vías.
+        var cdb = s.Slice(36, 12);
+        cdb[0] = 0xA1; cdb[1] = 4 << 1; cdb[2] = 0x0E;
+        cdb[3] = feature; cdb[4] = 1; cdb[5] = 1; cdb[6] = 0x4F; cdb[7] = 0xC2; cdb[8] = 0xA0; cdb[9] = SMART_CMD;
+        return buf;
+    }
+
+    private static bool TryScsiAtaPassThrough(SafeFileHandle h, byte feature, out byte[] data, out int error)
+    {
+        var buf = BuildSatRequest(feature);
+        if (!Native.TryIoctl(h, Native.IOCTL_SCSI_PASS_THROUGH, buf, out error))
+        {
+            data = [];
+            return false;
+        }
+        // ScsiStatus (offset 2) distinto de 0: el adaptador no entiende el comando (CHECK CONDITION).
+        var payload = buf[ScsiDataOffset..];
+        if (buf[2] != 0 || payload.All(b => b == 0))
+        {
+            error = 50; // ERROR_NOT_SUPPORTED
+            data = [];
+            return false;
+        }
+        data = payload;
         return true;
     }
 

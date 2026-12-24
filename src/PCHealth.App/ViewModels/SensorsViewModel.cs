@@ -87,6 +87,10 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     private HardwareSensors? _sensors;
     private bool _reading;
 
+    /// <summary>Subpestaña «Red e Internet».</summary>
+    public NetworkViewModel Network { get; } = new();
+    public const int NetworkSubTab = 2;
+
     public SensorsViewModel()
     {
         _timer.Tick += async (_, _) => await TickAsync();
@@ -266,6 +270,8 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
             }
         }
         else _processTimer.Stop();
+
+        Network.SetActive(_visible && SubTab == NetworkSubTab);
     }
 
     /// <summary>Para las capturas: espera a tener unos segundos de datos.</summary>
