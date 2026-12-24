@@ -74,7 +74,11 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 ### Espacio en disco
 - Escaneo paralelo en SSD y de un solo hilo en discos mecánicos, para que el cabezal no salte de un sitio a otro (o lectura directa de la MFT con administrador); árbol de carpetas y treemap con zoom.
 - Tipos de archivo, archivos grandes por antigüedad, duplicados (tamaño → hash de extremos → xxHash) y «Basura conocida» (28 ubicaciones con nivel de seguridad).
-- Con el modo de acciones: enviar a la Papelera, vaciar cachés, borrar `node_modules`.
+- «Espacio que no se ve»: lo que Windows da por ocupado y el análisis no puede leer sin administrador (puntos de restauración, carpetas protegidas…) aparece como un bloque gris en el mapa y en el árbol, con accesos a Puntos de restauración y a Almacenamiento de Windows.
+- Archivos de OneDrive solo en la nube: se marcan «(solo en la nube)» y no se cuentan como espacio ocupado.
+- «Volver a analizar esta carpeta» (clic derecho en el mapa) actualiza solo esa carpeta y dice cuánto ha cambiado.
+- Las limpiezas de Windows que necesitan administrador (Windows Update, Windows.old, volcados…) llevan a «Abrir en Windows», que las hace sin que PCHealth pida permisos.
+- Con el modo de acciones: enviar a la Papelera, vaciar cachés, borrar `node_modules` y dejar archivos o carpetas de OneDrive solo en la nube.
 
 ### Actualizaciones
 - Pregunta a winget qué programas del equipo tienen versión nueva (la primera vez que se abre la pestaña; buscar no instala nada).
@@ -174,6 +178,7 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Sensores: el aviso de PawnIO o de administrador se puede cerrar con una «x».
 - Menos consumo: Sensores no lee nada si no está delante o la ventana está minimizada; el arranque gasta en torno a la mitad de CPU al reutilizar la búsqueda de apps con Chromium; los análisis automáticos van con prioridad baja; Espacio en disco usa un solo hilo en discos mecánicos; menos RAM en la app, el servicio y la línea de órdenes.
 - Modo ligero automático para equipos con 8 GB de memoria o menos, o con Windows en un disco mecánico.
+- Espacio en disco: el espacio que Windows da por ocupado y no se puede leer sale como «Espacio que no se ve» (bloque gris) con su explicación; los archivos de OneDrive solo en la nube ya no cuentan como ocupados; «Volver a analizar esta carpeta»; «Dejar solo en la nube» para carpetas de OneDrive; «Abrir en Windows» para las limpiezas que piden administrador.
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

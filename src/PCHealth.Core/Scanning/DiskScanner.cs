@@ -10,7 +10,14 @@ public sealed record ScanResult(
     long Files,
     long Directories,
     long InaccessibleDirectories,
-    bool Cancelled);
+    bool Cancelled)
+{
+    /// <summary>Archivos que solo están en la nube (OneDrive…): no ocupan espacio y no se suman.</summary>
+    public long CloudOnlyFiles { get; init; }
+
+    /// <summary>Lo que ocuparían esos archivos si se descargaran.</summary>
+    public long CloudOnlyBytes { get; init; }
+}
 
 /// <summary>
 /// Recorre una carpeta (o una unidad entera) y construye el árbol de tamaños, como WinDirStat.
@@ -36,7 +43,7 @@ public sealed class DiskScanner
         ReturnSpecialDirectories = false,
     };
 
-    private long _files, _dirs, _bytes, _inaccessible;
+    private long _files, _dirs, _bytes, _inaccessible, _cloudFiles, _cloudBytes;
     private volatile string _currentPath = string.Empty;
 
     // Contadores en vivo para mostrar progreso mientras escanea.
@@ -90,7 +97,7 @@ public sealed class DiskScanner
         foreach (var p in paths)
             if (!Directory.Exists(p)) throw new DirectoryNotFoundException(p);
 
-        _files = _dirs = _bytes = _inaccessible = 0;
+        _files = _dirs = _bytes = _inaccessible = _cloudFiles = _cloudBytes = 0;
         var sw = Stopwatch.StartNew();
         var background = LowPriority.IsActive;
 
@@ -122,7 +129,11 @@ public sealed class DiskScanner
         }
 
         return new ScanResult(root, sw.Elapsed, FilesScanned, DirectoriesScanned,
-            Interlocked.Read(ref _inaccessible), cancelled);
+            Interlocked.Read(ref _inaccessible), cancelled)
+        {
+            CloudOnlyFiles = Interlocked.Read(ref _cloudFiles),
+            CloudOnlyBytes = Interlocked.Read(ref _cloudBytes),
+        };
     }
 
     /// <summary>Ejecuta el escaneo y devuelve true si se canceló (en vez de propagar la excepción).</summary>
@@ -144,6 +155,15 @@ public sealed class DiskScanner
         }
     }
 
+    /// <summary>
+    /// Atributos de un archivo que solo está en la nube: OneDrive (y otros) dejan en el disco un marcador
+    /// que se descarga al abrirlo. Su tamaño es el del archivo, pero no ocupa espacio.
+    /// </summary>
+    private const FileAttributes RecallOnDataAccess = (FileAttributes)0x00400000;
+
+    public static bool IsCloudOnly(FileAttributes attributes)
+        => (attributes & (RecallOnDataAccess | FileAttributes.Offline)) != 0 && (attributes & FileAttributes.Directory) == 0;
+
     private readonly record struct Entry(string Name, bool IsDirectory, long Length, DateTime LastWriteUtc, FileAttributes Attributes);
 
     private static void InBackground(bool background, Action work)
@@ -161,7 +181,7 @@ public sealed class DiskScanner
 
         var children = new List<FsNode>();
         var subdirs = new List<(FsNode Node, string Path)>();
-        long filesHere = 0, bytesHere = 0;
+        long filesHere = 0, bytesHere = 0, cloudFiles = 0, cloudBytes = 0;
 
         try
         {
@@ -179,6 +199,13 @@ public sealed class DiskScanner
                     var child = new FsNode(e.Name, node, true, 0, e.LastWriteUtc) { IsLink = isLink };
                     children.Add(child);
                     if (!isLink) subdirs.Add((child, childPath));
+                }
+                else if (IsCloudOnly(e.Attributes) && e.Length > 0)
+                {
+                    children.Add(new FsNode(e.Name, node, false, 0, e.LastWriteUtc) { FileCount = 1, CloudSize = e.Length });
+                    filesHere++;
+                    cloudFiles++;
+                    cloudBytes += e.Length;
                 }
                 else
                 {
@@ -198,6 +225,11 @@ public sealed class DiskScanner
 
         Interlocked.Add(ref _files, filesHere);
         Interlocked.Add(ref _bytes, bytesHere);
+        if (cloudFiles > 0)
+        {
+            Interlocked.Add(ref _cloudFiles, cloudFiles);
+            Interlocked.Add(ref _cloudBytes, cloudBytes);
+        }
 
         try
         {

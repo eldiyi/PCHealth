@@ -273,7 +273,7 @@ public sealed class TreemapControl : FrameworkElement
                         r.Width >= MinSubdivide && r.Height >= MinSubdivide;
         if (!subdivide)
         {
-            var color = node.IsDirectory ? Palette.Folder : ColorFor(node);
+            var color = node.IsDirectory ? Palette.Folder : node.IsUnseen ? Palette.Unknown : ColorFor(node);
             dc.DrawRectangle(Cushion(color), r.Width > 4 && r.Height > 4 ? _leafPen : null, ToRect(r));
             return cell;
         }

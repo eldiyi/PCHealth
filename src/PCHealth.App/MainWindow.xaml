@@ -1239,6 +1239,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="2*"/>
                     <RowDefinition Height="8"/>
                     <RowDefinition Height="3*"/>
@@ -1262,8 +1263,42 @@
                     </DockPanel>
                 </Border>
 
+                <!-- Lo que el análisis no cuenta: espacio sin permiso y archivos de OneDrive solo en la nube -->
+                <Border Grid.Row="1" Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="14,8" Margin="0,0,0,12"
+                        Visibility="{Binding HasNotice, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <DockPanel Visibility="{Binding HasUnseen, Converter={StaticResource BoolToVis}}">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,8,0"
+                                        Content="Puntos de restauración" Command="{Binding OpenRestorePointsCommand}"
+                                        ToolTip="Protección del sistema: cuánto espacio pueden usar y borrar los antiguos"/>
+                                <Button Style="{StaticResource FlatButton}" Padding="10,4"
+                                        Content="Almacenamiento de Windows" Command="{Binding OpenStorageSettingsCommand}"
+                                        ToolTip="Configuración › Sistema › Almacenamiento: archivos temporales y limpieza"/>
+                            </StackPanel>
+                            <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentBrush}"
+                                       Margin="0,2,10,0" VerticalAlignment="Top"/>
+                            <TextBlock Text="{Binding UnseenText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Visibility="{Binding HasCloud, Converter={StaticResource BoolToVis}}">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasUnseen}" Value="True">
+                                            <Setter Property="Margin" Value="0,6,0,0"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock Text="&#xE753;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentBrush}"
+                                       Margin="0,2,10,0" VerticalAlignment="Top"/>
+                            <TextBlock Text="{Binding CloudText}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Árbol + tipos de archivo -->
-                <Grid Grid.Row="1">
+                <Grid Grid.Row="2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="3*"/>
                         <ColumnDefinition Width="12"/>
@@ -1439,6 +1474,10 @@
                                                                             Command="{Binding DataContext.CleanJunkCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
                                                                             CommandParameter="{Binding}"/>
                                                                 </StackPanel>
+                                                                <Button Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,6,0"
+                                                                        Content="Abrir en Windows" ToolTip="Configuración › Almacenamiento › Archivos temporales: Windows lo limpia y pide los permisos que hagan falta"
+                                                                        Visibility="{Binding ShowWindowsCleanup, Converter={StaticResource BoolToVis}}"
+                                                                        Command="{Binding DataContext.OpenStorageSettingsCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"/>
                                                                 <Button Style="{StaticResource FlatButton}" Padding="8,4" ToolTip="Abrir en el Explorador"
                                                                         Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
                                                                         CommandParameter="{Binding Path}">
@@ -1457,10 +1496,10 @@
                     </Border>
                 </Grid>
 
-                <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS"/>
+                <GridSplitter Grid.Row="3" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS"/>
 
                 <!-- Treemap -->
-                <DockPanel Grid.Row="3">
+                <DockPanel Grid.Row="4">
                 <!-- Leyenda: qué color es cada extensión -->
                 <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Legend}" Margin="0,0,0,6">
                     <ItemsControl.ItemsPanel>
@@ -1504,6 +1543,19 @@
                                               Visibility="{Binding Actions.Enabled, Converter={StaticResource BoolToVis}}">
                                         <MenuItem.Icon><TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
                                     </MenuItem>
+                                    <MenuItem Header="Dejar solo en la nube (OneDrive)…" Command="{Binding FreeUpSelectedCommand}"
+                                              ToolTip="Borra la copia de este equipo; se descarga sola al abrirla">
+                                        <MenuItem.Visibility>
+                                            <MultiBinding Converter="{StaticResource AllTrueToVis}">
+                                                <Binding Path="Actions.Enabled"/>
+                                                <Binding Path="SelectedIsInOneDrive"/>
+                                            </MultiBinding>
+                                        </MenuItem.Visibility>
+                                        <MenuItem.Icon><TextBlock Text="&#xE753;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Volver a analizar esta carpeta" Command="{Binding RescanSelectedCommand}">
+                                        <MenuItem.Icon><TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
+                                    </MenuItem>
                                     <Separator/>
                                     <MenuItem Header="Subir un nivel" InputGestureText="Retroceso" Command="{Binding ZoomOutCommand}">
                                         <MenuItem.Icon><TextBlock Text="&#xE74A;" FontFamily="{StaticResource IconFont}"/></MenuItem.Icon>
@@ -1529,7 +1581,7 @@
                 </DockPanel>
 
                 <!-- Barra de estado -->
-                <DockPanel Grid.Row="4" Margin="0,10,0,0">
+                <DockPanel Grid.Row="5" Margin="0,10,0,0">
                     <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="10,4" Margin="0,0,10,0"
                             Command="{Binding ZoomOutCommand}" ToolTip="Subir a la carpeta padre (tecla Retroceso)">
                         <StackPanel Orientation="Horizontal">

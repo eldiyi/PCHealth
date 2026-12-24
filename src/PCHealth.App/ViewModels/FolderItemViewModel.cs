@@ -24,10 +24,12 @@ public sealed partial class FolderItemViewModel : ObservableObject
         Name = node.Parent is null ? node.FullPath : node.Name;
         if (node.IsLink) Name += "  (enlace)";
         if (node.IsInaccessible) Name += "  (sin acceso)";
+        if (node.IsCloudOnly) Name += $"  (solo en la nube, {ByteSize.Format((ulong)node.CloudSize)})";
         SizeText = ByteSize.Format((ulong)node.Size);
         Percent = node.PercentOfParent;
         Icon = node.IsDirectory ? "" : ""; // Segoe MDL2: carpeta / página
         IconBrush = node.IsDirectory ? FolderBrush : FileBrush;
+        if (node.IsUnseen) Icon = "\uE9CE"; // Segoe MDL2: desconocido
         if (node.IsDirectory && node.Children.Count > 0) Children.Add(Placeholder);
     }
 
@@ -49,7 +51,7 @@ public sealed partial class FolderItemViewModel : ObservableObject
     public Brush IconBrush { get; } = FileBrush;
 
     /// <summary>Icono del sistema para el tipo de archivo (se pide la primera vez que se muestra).</summary>
-    public ImageSource? IconImage => Node is null ? null
+    public ImageSource? IconImage => Node is null || Node.IsUnseen ? null
         : Node.IsDirectory ? ShellIcons.Folder : ShellIcons.ForExtension(Node.Extension);
 
     public bool HasIconImage => IconImage is not null;
