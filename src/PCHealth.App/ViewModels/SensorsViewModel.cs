@@ -82,7 +82,7 @@ public sealed partial class ProcessRow(string key) : ObservableObject
 public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 {
     private readonly SensorHistory _history = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _timer = new() { Interval = App.Light.SensorInterval };
     private readonly Dictionary<string, SensorRow> _rows = [];
     private HardwareSensors? _sensors;
     private bool _reading;
@@ -103,7 +103,10 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
     // ---------------------------------------------------------------- qué consume ahora (procesos)
 
     private readonly ProcessUsageReader _processReader = new();
-    private readonly DispatcherTimer _processTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _processTimer = new() { Interval = App.Light.ProcessInterval };
+
+    public bool LightMode => App.Light.Enabled;
+    public string LightModeNote => $"Modo ligero: se actualiza cada {App.Light.ProcessInterval.TotalSeconds:0} s porque {App.Light.Reason}.";
     private readonly Dictionary<string, ProcessRow> _processRows = [];
     private bool _readingProcesses;
 
@@ -200,9 +203,10 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
 
     private async Task StartCoreAsync()
     {
+        _started = true;
         // Los procesos no dependen de los sensores: se leen aunque LibreHardwareMonitor falle.
         await ReadProcessesAsync();
-        _processTimer.Start();
+        UpdateTimers();
 
         Status = "Detectando sensores…";
         try
@@ -216,13 +220,52 @@ public sealed partial class SensorsViewModel : ObservableObject, IDisposable
             NeedsPawnIo = !access.PawnIoInstalled;
             IsRunning = true;
             await TickAsync();
-            _timer.Start();
+            UpdateTimers();
         }
         catch (Exception ex)
         {
             // LibreHardwareMonitor toca mucho hardware distinto: cualquier fallo se muestra, sin cerrar la app.
             Status = $"No se pudieron leer los sensores: {ex.Message}";
         }
+    }
+
+    private bool _visible;
+    private bool _started;
+
+    /// <summary>
+    /// Solo se lee mientras alguien mira: con la pestaña Sensores abierta y la ventana a la vista.
+    /// En otra pestaña, minimizada o en la bandeja no gasta CPU; al volver, sigue donde estaba.
+    /// </summary>
+    public void SetVisible(bool visible)
+    {
+        _visible = visible;
+        UpdateTimers();
+    }
+
+    partial void OnSubTabChanged(int value) => UpdateTimers();
+
+    private void UpdateTimers()
+    {
+        if (_visible && IsRunning)
+        {
+            if (!_timer.IsEnabled)
+            {
+                _timer.Start();
+                _ = TickAsync();
+            }
+        }
+        else _timer.Stop();
+
+        // La lista de procesos es lo más caro: solo con «Qué consume ahora» delante.
+        if (_visible && _started && SubTab == 0)
+        {
+            if (!_processTimer.IsEnabled)
+            {
+                _processTimer.Start();
+                _ = ReadProcessesAsync();
+            }
+        }
+        else _processTimer.Stop();
     }
 
     /// <summary>Para las capturas: espera a tener unos segundos de datos.</summary>

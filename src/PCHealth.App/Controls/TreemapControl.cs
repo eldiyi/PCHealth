@@ -234,6 +234,7 @@ public sealed class TreemapControl : FrameworkElement
         _zoomFrom = null;
         _zoomOutFrom = null;
         if (from is null && to is null) return;
+        if (!SystemParameters.ClientAreaAnimation || !App.Light.Animations) return;
 
         double W = ActualWidth, H = ActualHeight;
         // Escala y centro de forma que el mapa nuevo empiece ocupando el rectángulo "from"

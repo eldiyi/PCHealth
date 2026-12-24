@@ -9,16 +9,27 @@ namespace PCHealth.Core.Apps;
 public static class ChromiumScanner
 {
     /// <summary>Hace el análisis completo del equipo (de 2 a 30 s la primera vez; luego las versiones salen de caché).</summary>
-    public static ChromiumScan Scan(CancellationToken ct = default)
+    /// <param name="reuseInstallsFor">
+    /// Si la búsqueda en el disco de la última vez es así de reciente y sus carpetas no han cambiado, se reutiliza
+    /// (<see cref="InstallsCache"/>); los procesos y el arranque automático se leen siempre. Null = buscar siempre.
+    /// </param>
+    public static ChromiumScan Scan(CancellationToken ct = default, TimeSpan? reuseInstallsFor = null)
     {
         var sw = Stopwatch.StartNew();
         var errors = new List<string>();
-        var versions = new BinaryVersionScanner(BinaryVersionScanner.DefaultCachePath);
-        var detector = new EmbeddedBrowserDetector(versions);
+        var partial = false;
 
-        var installs = detector.Detect(EmbeddedBrowserDetector.DefaultRoots(), ct);
-        versions.Save();
-        errors.AddRange(detector.Errors);
+        var installs = reuseInstallsFor is { } maxAge ? InstallsCache.TryLoad(InstallsCache.DefaultPath, maxAge, DateTime.UtcNow) : null;
+        if (installs is null)
+        {
+            var versions = new BinaryVersionScanner(BinaryVersionScanner.DefaultCachePath);
+            var detector = new EmbeddedBrowserDetector(versions);
+            installs = detector.Detect(EmbeddedBrowserDetector.DefaultRoots(), ct);
+            versions.Save();
+            errors.AddRange(detector.Errors);
+            partial = detector.Partial;
+            if (!partial) InstallsCache.Save(InstallsCache.DefaultPath, installs, DateTime.UtcNow);
+        }
 
         var processes = ProcessSampler.Sample(errors);
         List<AutostartEntry> autostart;
@@ -29,7 +40,7 @@ public static class ChromiumScanner
             autostart = [];
         }
 
-        return Build(installs, processes, autostart, DateOnly.FromDateTime(DateTime.Today), sw.Elapsed, detector.Partial, errors);
+        return Build(installs, processes, autostart, DateOnly.FromDateTime(DateTime.Today), sw.Elapsed, partial, errors);
     }
 
     /// <summary>Parte pura del análisis: agrupa por aplicación y calcula consumo y antigüedad.</summary>

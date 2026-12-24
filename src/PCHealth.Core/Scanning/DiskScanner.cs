@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Enumeration;
+using PCHealth.Core.Performance;
 
 namespace PCHealth.Core.Scanning;
 
@@ -17,8 +18,10 @@ public sealed record ScanResult(
 /// </summary>
 /// <remarks>
 /// Usa FileSystemEnumerable, que obtiene nombre, tamaño y atributos de la misma llamada
-/// FindNextFile sin consultas extra por archivo. Los primeros niveles se recorren en paralelo,
-/// lo que acelera mucho los SSD/NVMe.
+/// FindNextFile sin consultas extra por archivo. En SSD/NVMe los primeros niveles se recorren en paralelo
+/// (con la mitad de los núcleos, para que el equipo siga respondiendo); en discos mecánicos, de uno en uno,
+/// porque leer a la vez hace saltar el cabezal y va más lento. Si se llama dentro de
+/// <see cref="LowPriority.Run{T}"/>, todos los hilos del escaneo trabajan en modo de fondo.
 /// </remarks>
 public sealed class DiskScanner
 {
@@ -54,6 +57,17 @@ public sealed class DiskScanner
     /// <summary>Por qué no se pudo usar la MFT (si se intentó).</summary>
     public string? MftFallbackReason { get; private set; }
 
+    /// <summary>
+    /// Hilos para recorrer cada unidad. Null = según el disco (<see cref="DriveSpeed.ScanThreads"/>).
+    /// </summary>
+    public int? Threads { get; init; }
+
+    /// <summary>Hilos usados en el último escaneo (en varias unidades, los de la última que se decidió).</summary>
+    public int ThreadsUsed { get; private set; }
+
+    private int ThreadsFor(string path)
+        => ThreadsUsed = Math.Max(1, Threads ?? DriveSpeed.ScanThreads(DriveSpeed.IsRotational(path), Environment.ProcessorCount));
+
     /// <summary>Nombre del nodo raíz cuando se analizan varias unidades a la vez.</summary>
     public const string MultiRootName = "Todos los discos";
 
@@ -78,22 +92,25 @@ public sealed class DiskScanner
 
         _files = _dirs = _bytes = _inaccessible = 0;
         var sw = Stopwatch.StartNew();
+        var background = LowPriority.IsActive;
 
         FsNode root;
         var cancelled = false;
         if (paths.Count == 1)
         {
             root = new FsNode(paths[0], null, isDirectory: true, 0, Directory.GetLastWriteTimeUtc(paths[0]));
-            cancelled = RunCancellable(() => ScanDirectory(root, paths[0], depth: 0, ct));
+            var threads = ThreadsFor(paths[0]);
+            cancelled = RunCancellable(() => ScanDirectory(root, paths[0], depth: 0, threads, background, ct));
         }
         else
         {
             root = new FsNode(MultiRootName, null, isDirectory: true, 0, DateTime.UtcNow) { IsVirtual = true };
             var drives = paths.Select(p => new FsNode(p, root, true, 0, Directory.GetLastWriteTimeUtc(p))).ToList();
+            var threads = paths.Select(ThreadsFor).ToList();
             try
             {
                 cancelled = RunCancellable(() => Parallel.For(0, drives.Count, new ParallelOptions { CancellationToken = ct },
-                    i => ScanDirectory(drives[i], paths[i], depth: 0, ct)));
+                    i => InBackground(background, () => ScanDirectory(drives[i], paths[i], depth: 0, threads[i], background, ct))));
             }
             finally
             {
@@ -129,7 +146,13 @@ public sealed class DiskScanner
 
     private readonly record struct Entry(string Name, bool IsDirectory, long Length, DateTime LastWriteUtc, FileAttributes Attributes);
 
-    private void ScanDirectory(FsNode node, string path, int depth, CancellationToken ct)
+    private static void InBackground(bool background, Action work)
+    {
+        if (background) LowPriority.Run(work);
+        else work();
+    }
+
+    private void ScanDirectory(FsNode node, string path, int depth, int threads, bool background, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         _currentPath = path;
@@ -178,14 +201,14 @@ public sealed class DiskScanner
 
         try
         {
-            if (depth < ParallelDepth && subdirs.Count > 1)
+            if (threads > 1 && depth < ParallelDepth && subdirs.Count > 1)
             {
-                Parallel.ForEach(subdirs, new ParallelOptions { CancellationToken = ct },
-                    s => ScanDirectory(s.Node, s.Path, depth + 1, ct));
+                Parallel.ForEach(subdirs, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = threads },
+                    s => InBackground(background, () => ScanDirectory(s.Node, s.Path, depth + 1, threads, background, ct)));
             }
             else
             {
-                foreach (var s in subdirs) ScanDirectory(s.Node, s.Path, depth + 1, ct);
+                foreach (var s in subdirs) ScanDirectory(s.Node, s.Path, depth + 1, threads, background, ct);
             }
         }
         finally

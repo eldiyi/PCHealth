@@ -11,6 +11,7 @@ public sealed class JunkCheck(Func<CancellationToken, IReadOnlyList<JunkItem>>? 
     private const long GB = 1L << 30, MB = 1L << 20;
 
     public override string Id => "space.junk";
+    public override bool RunsInBackground => true;
     public override string Name => "Basura conocida (temporales, cachés…)";
     public override DiagnosticCategory Category => DiagnosticCategory.Espacio;
     public override TimeSpan? Timeout => TimeSpan.FromSeconds(60);
