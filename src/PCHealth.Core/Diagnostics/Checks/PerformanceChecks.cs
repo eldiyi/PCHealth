@@ -99,6 +99,8 @@ public sealed class CrashCheck(Func<CancellationToken, CrashHistory>? source = n
                 fix += $" El último minivolcado está en {dump} (se puede analizar con WinDbg).";
                 remedies.Add(Remedy.Folder(dump, "Ver el minivolcado"));
             }
+            if (blue.Any(b => StopCodes.IsMemoryRelated(b.Stop)))
+                remedies.Add(Remedy.MemoryTest);
             remedies.Add(Remedy.ReliabilityMonitor);
             remedies.Add(Remedy.Dismiss("system.crashes.bluescreen", last));
 
@@ -183,13 +185,17 @@ public sealed class WheaCheck(Func<CancellationToken, IReadOnlyList<WheaSummary>
                     why + $"Ha habido {s.Fatal} error(es) que el hardware no pudo corregir, el último el {Date(s.Last)}. " +
                     "Suelen acabar en pantallazo azul o reinicio.",
                     fix, $"{s.Component}: {s.Fatal} graves, {s.Corrected} corregidos",
-                    Remedies: [Remedy.ReliabilityMonitor, Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]);
+                    Remedies: s.Component == "Memoria"
+                        ? [Remedy.MemoryTest, Remedy.ReliabilityMonitor, Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]
+                        : [Remedy.ReliabilityMonitor, Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]);
             else if (s.Corrected > 0)
                 yield return new Finding("system.whea.corrected", s.Corrected >= 10 ? Severity.Warning : Severity.Suggestion,
                     $"{s.Component}: {s.Corrected} errores de hardware corregidos",
                     why + "Los corregidos no cuelgan el equipo, pero indican inestabilidad (overclock, temperatura, voltaje) " +
                     $"o un componente que empieza a fallar. El último fue el {Date(s.Last)}.",
-                    fix, Remedies: [Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]);
+                    fix, Remedies: s.Component == "Memoria"
+                        ? [Remedy.MemoryTest, Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]
+                        : [Remedy.Dismiss($"system.whea.{s.Component}", s.Last)]);
         }
     }
 }

@@ -524,6 +524,21 @@
                         <StackPanel>
                             <TextBlock Text="Memoria" Style="{StaticResource Caption}"/>
                             <TextBlock Text="{Binding MemoryText}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding MemoryTestText}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MemoryTestFailed}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Button Style="{StaticResource LinkButton}" Content="Probar la memoria" FontSize="12" HorizontalAlignment="Left" Margin="0,2,0,0"
+                                    Command="{Binding TestMemoryCommand}"
+                                    ToolTip="Abre el Diagnóstico de memoria de Windows. Pide permiso de administrador y prueba la RAM al reiniciar (unos 15 a 20 minutos). El resultado aparece aquí y en el diagnóstico."/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="6,0">

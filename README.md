@@ -40,11 +40,11 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
   |---|---|
   | Discos | Salud SMART, temperatura por tipo de disco |
   | Almacenamiento | TRIM, configuración, enlace PCIe por debajo de su velocidad |
-  | Memoria | XMP/EXPO desactivado, canales de RAM |
+  | Memoria | XMP/EXPO desactivado, canales de RAM, resultado de la prueba de memoria de Windows |
   | Espacio | Espacio libre, basura conocida |
   | Arranque | Tiempo de arranque y culpables, programas al iniciar sesión (sin duplicados ni componentes de Windows), tareas programadas frecuentes |
   | Aplicaciones | Chromium/Electron incrustado y desactualizado, runtimes sin soporte o repetidos (.NET sin soporte solo informa), aplicaciones que fallan |
-  | Sistema | Pantallazos azules (código explicado), apagados bruscos (aparte los de suspensión o hibernación), errores WHEA, batería, controlador de la gráfica, opciones de Windows, red (cable a 100 Mb/s, Wi-Fi con poca señal o de estándar antiguo) |
+  | Sistema | Pantallazos azules (código explicado), apagados bruscos (aparte los de suspensión o hibernación), errores WHEA, batería, controlador de la gráfica, controladores de red, sonido, Bluetooth, almacenamiento o chipset con más de 3 años, opciones de Windows, red (cable a 100 Mb/s, Wi-Fi con poca señal o de estándar antiguo) |
   | Seguridad | Windows Update y reinicios pendientes, antivirus y firewall, **copias de seguridad** (OneDrive, Historial de archivos, puntos de restauración) |
 
 ### Salud del hardware
@@ -53,6 +53,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Anillo de vida del disco, evolución de cada volumen y filtro «solo importantes».
 - Vida restante en tiempo: en los SSD, cuánto le queda a tu ritmo de uso («A tu ritmo, le quedan unos 9 años»), con el desgaste y las horas al día del historial; en los discos mecánicos, cuánto tiempo llevan encendidos y desde cuándo conviene vigilarlos.
 - Discos USB externos: lee su SMART a través de la caja o el adaptador USB a SATA (SAT, como CrystalDiskInfo); los adaptadores USB a NVMe no lo permiten.
+- Prueba de memoria RAM: la tarjeta Memoria dice cuándo se pasó el Diagnóstico de memoria de Windows y si encontró errores, con «Probar la memoria» (pide administrador y prueba la RAM al reiniciar). También se ofrece en los pantallazos azules y errores WHEA de memoria.
 - Prueba de velocidad de cada disco: lectura y escritura de archivos grandes y lectura de archivos pequeños, comparadas con lo normal para su tipo y conexión (USB 2.0, SATA II, enlace PCIe), con el motivo si va lento. Usa un archivo temporal (1 GB, 256 MB en modo ligero) que se borra al terminar.
 
 ### Sensores
@@ -103,7 +104,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 ### Historial, servicio y bandeja
 - Una medición al día en SQLite (`%LOCALAPPDATA%\PCHealth\history.db`) y tendencias de 30 días.
 - Servicio de Windows opcional (`PCHealth.Service`): mide a diario aunque no se abra la app y da SMART SATA y arranques sin administrador, por una tubería con nombre de solo lectura.
-- Icono en la bandeja y notificaciones con cada tendencia nueva.
+- Icono en la bandeja y notificaciones con cada tendencia nueva. Su menú enseña la puntuación y el espacio libre del disco de Windows, y «Revisar mi PC» vuelve a hacer el diagnóstico.
 - Aviso de versión nueva consultando las versiones de GitHub (desactivable con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealth\ajustes.json`).
 
 ### Consumo de recursos
@@ -165,6 +166,8 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 2. Haz el cambio con sus pruebas; `dotnet build` y `dotnet test` tienen que pasar.
 3. Actualiza este README (Funcionalidades e historial) si cambia lo que hace la aplicación.
 4. Abre un pull request; CI compila y pasa las pruebas.
+5. Lo que solo se puede comprobar a mano (reinicios, discos USB, desinstalaciones reales…) se apunta en
+   [docs/pruebas-manuales.md](docs/pruebas-manuales.md) para probarlo antes de publicar.
 
 ---
 
@@ -191,6 +194,9 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Sensores: nueva vista «Red e Internet», con la conexión (cable o Wi-Fi, señal y estándar), una prueba de conexión que dice si falla el router, Internet o el DNS y la velocidad de descarga (también `pchealth red`). El diagnóstico avisa de cables a 100 Mb/s y de Wi-Fi con poca señal o antiguo.
 - Actualizaciones: tras desinstalar un programa, ofrece enviar a la Papelera las carpetas que ha dejado.
 - Papelera: si algo no cabe en ella, Windows pregunta antes de borrarlo del todo.
+- Prueba de memoria RAM: el diagnóstico enseña el resultado del Diagnóstico de memoria de Windows y Salud del hardware tiene «Probar la memoria»; los pantallazos azules y errores WHEA de memoria ofrecen la prueba.
+- Diagnóstico: aviso de controladores antiguos (red, sonido, Bluetooth, almacenamiento, chipset…) con más de 3 años, sin contar los de Windows.
+- Bandeja: el menú del icono enseña la puntuación y el espacio libre, y tiene «Revisar mi PC».
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

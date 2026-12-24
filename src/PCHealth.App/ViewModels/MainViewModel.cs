@@ -158,6 +158,7 @@ public sealed partial class MainViewModel : ObservableObject
             var ctx = await Task.Run(() => DiagnosticContext.Collect(reuseChromiumInstalls: reuse));
             Overview.ServiceStatus = ServiceText(ctx, await Task.Run(ServiceInstallation.Query));
             Health.Load(ctx);
+            Health.LoadMemoryTest(await Task.Run(() => PCHealth.Core.SystemHealth.MemoryDiagnostics.ReadLast()));
 
             // El análisis de apps con Chromium lo comparten la comprobación y su pestaña.
             var chromium = LoadChromiumAsync(ctx);
