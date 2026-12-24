@@ -20,6 +20,8 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 
 ### Resumen
 - Nota del equipo (0-100) con su valoración (Excelente ≥ 90, Bien ≥ 75, Mejorable ≥ 50, Necesita atención), barra y resumen.
+- Bajo la nota, el estado en una o dos frases: qué es urgente, qué conviene mirar y cuántas cosas lo mejorarían. «Revisar de nuevo» repite el diagnóstico.
+- La primera vez, una tarjeta de bienvenida explica en tres frases qué hace la aplicación; «Entendido» la quita para siempre.
 - Cinco tarjetas de estado y «Las 3 cosas que deberías hacer».
 - «Arreglar todo lo seguro»: junta en una sola confirmación los atajos sin riesgo (vaciar cachés, plan de energía, Modo juego).
 - Gráfica de la nota de los últimos 30 días y tendencias (unidades que se llenarán, contadores SMART que suben, desgaste NVMe, arranques más lentos).
@@ -85,6 +87,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - «Espacio que no se ve»: lo que Windows da por ocupado y el análisis no puede leer sin administrador (puntos de restauración, carpetas protegidas…) aparece como un bloque gris en el mapa y en el árbol, con accesos a Puntos de restauración y a Almacenamiento de Windows.
 - Archivos de OneDrive solo en la nube: se marcan «(solo en la nube)» y no se cuentan como espacio ocupado.
 - «Volver a analizar esta carpeta» (clic derecho en el mapa) actualiza solo esa carpeta y dice cuánto ha cambiado.
+- Qué ha crecido desde el último análisis de la misma carpeta o unidad: cuánto más (o menos) ocupa y las carpetas que más han crecido. Cada análisis guarda un pequeño resumen con los tamaños de las carpetas grandes (sin nombres de archivos) en `%LOCALAPPDATA%\PCHealth\analisis`.
 - Las limpiezas de Windows que necesitan administrador (Windows Update, Windows.old, volcados…) llevan a «Abrir en Windows», que las hace sin que PCHealth pida permisos.
 - Con el modo de acciones: enviar a la Papelera, vaciar cachés, borrar `node_modules` y dejar archivos o carpetas de OneDrive solo en la nube.
 
@@ -104,7 +107,7 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 ### Historial, servicio y bandeja
 - Una medición al día en SQLite (`%LOCALAPPDATA%\PCHealth\history.db`) y tendencias de 30 días.
 - Servicio de Windows opcional (`PCHealth.Service`): mide a diario aunque no se abra la app y da SMART SATA y arranques sin administrador, por una tubería con nombre de solo lectura.
-- Icono en la bandeja y notificaciones con cada tendencia nueva. Su menú enseña la puntuación y el espacio libre del disco de Windows, y «Revisar mi PC» vuelve a hacer el diagnóstico.
+- Icono en la bandeja y notificaciones con cada tendencia nueva. Su menú enseña la puntuación, la temperatura del disco más caliente y el espacio libre del disco de Windows, y «Revisar mi PC» vuelve a hacer el diagnóstico.
 - Aviso de versión nueva consultando las versiones de GitHub (desactivable con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealth\ajustes.json`).
 
 ### Consumo de recursos
@@ -197,6 +200,9 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Prueba de memoria RAM: el diagnóstico enseña el resultado del Diagnóstico de memoria de Windows y Salud del hardware tiene «Probar la memoria»; los pantallazos azules y errores WHEA de memoria ofrecen la prueba.
 - Diagnóstico: aviso de controladores antiguos (red, sonido, Bluetooth, almacenamiento, chipset…) con más de 3 años, sin contar los de Windows.
 - Bandeja: el menú del icono enseña la puntuación y el espacio libre, y tiene «Revisar mi PC».
+- Resumen: el estado del equipo en una o dos frases bajo la nota y «Revisar de nuevo»; la bandeja enseña también la temperatura del disco más caliente.
+- Primer arranque: tarjeta de bienvenida que explica qué hace la aplicación y que no cambia nada sin preguntar.
+- Espacio en disco: qué ha crecido desde el último análisis y qué carpetas más.
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

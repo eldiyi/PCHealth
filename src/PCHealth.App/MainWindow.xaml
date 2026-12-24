@@ -44,6 +44,27 @@
         <TabItem Tag="&#xE80F;" Header="Resumen">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
+                    <!-- Bienvenida del primer arranque -->
+                    <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,12" DataContext="{Binding Overview}"
+                            Visibility="{Binding ShowWelcome, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Entendido" VerticalAlignment="Bottom"
+                                    Margin="16,0,0,0" Command="{Binding DismissWelcomeCommand}"/>
+                            <StackPanel>
+                                <TextBlock Text="Te damos la bienvenida a PCHealth" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
+                                    <Run FontWeight="SemiBold" Text="Revisa tu equipo en unos segundos"/><Run Text=" y te dice con palabras sencillas qué está bien y qué conviene hacer. Empieza por «Las 3 cosas que deberías hacer»."/>
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,6">
+                                    <Run FontWeight="SemiBold" Text="No cambia nada sin preguntarte."/><Run Text=" Para limpiar, desinstalar o quitar programas del inicio hay que activar el Modo de acciones (arriba a la derecha), y siempre verás la lista antes de confirmar. Lo que se borra va a la Papelera."/>
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run FontWeight="SemiBold" Text="Aprende de tu equipo."/><Run Text=" Cada día que lo abres guarda una medición; con unos días de datos te avisa si un disco empeora, una unidad se llena o el arranque va más lento."/>
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
                     <!-- Puntuación y exportar -->
                     <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,12" DataContext="{Binding Diagnostics}">
                         <DockPanel>
@@ -91,7 +112,14 @@
                                 <controls:ScoreBar Value="{Binding Score}" Fill="{Binding ScoreBrush}" Track="{DynamicResource TrackBrush}"
                                                    Width="280" HorizontalAlignment="Left" Margin="0,8,0,4"
                                                    Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding DataContext.Overview.Headline, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,2,0,2"
+                                           Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                <Button Style="{StaticResource LinkButton}" Content="Revisar de nuevo" FontSize="12" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                        ToolTip="Repite todas las comprobaciones con el estado actual del equipo"
+                                        Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
                         </DockPanel>
                     </Border>
@@ -1428,6 +1456,24 @@
                             <TextBlock Text="&#xE753;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentBrush}"
                                        Margin="0,2,10,0" VerticalAlignment="Top"/>
                             <TextBlock Text="{Binding CloudText}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <DockPanel Visibility="{Binding HasGrowth, Converter={StaticResource BoolToVis}}">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasUnseen}" Value="True">
+                                            <Setter Property="Margin" Value="0,6,0,0"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasCloud}" Value="True">
+                                            <Setter Property="Margin" Value="0,6,0,0"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock Text="&#xE81C;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentBrush}"
+                                       Margin="0,2,10,0" VerticalAlignment="Top"
+                                       ToolTip="Cada análisis guarda un pequeño resumen (solo tamaños de carpetas) para compararlo con el siguiente"/>
+                            <TextBlock Text="{Binding GrowthText}" TextWrapping="Wrap"/>
                         </DockPanel>
                     </StackPanel>
                 </Border>

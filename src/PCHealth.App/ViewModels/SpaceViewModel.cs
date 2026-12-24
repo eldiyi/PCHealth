@@ -184,6 +184,7 @@ public sealed partial class SpaceViewModel : ObservableObject
         {
             var result = await scanner.ScanAsync(paths, _cts.Token);
             ShowResult(result, scanner);
+            CompareWithLast(result, string.Join(";", paths));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

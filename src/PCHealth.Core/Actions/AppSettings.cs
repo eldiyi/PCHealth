@@ -13,6 +13,9 @@ public sealed record AppSettings
     /// </summary>
     public bool ActionsEnabled { get; init; }
 
+    /// <summary>Ya se ha cerrado la bienvenida del primer arranque («Entendido» en Resumen).</summary>
+    public bool WelcomeSeen { get; init; }
+
     /// <summary>Comprobar en GitHub si hay una versión nueva al abrir la app.</summary>
     public bool CheckForUpdates { get; init; } = true;
 

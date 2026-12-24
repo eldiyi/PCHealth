@@ -24,9 +24,14 @@ public sealed partial class SpaceViewModel
     [NotifyPropertyChangedFor(nameof(HasNotice), nameof(HasCloud))]
     private string _cloudText = "";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice), nameof(HasGrowth))]
+    private string _growthText = "";
+
     public bool HasUnseen => UnseenText.Length > 0;
     public bool HasCloud => CloudText.Length > 0;
-    public bool HasNotice => HasUnseen || HasCloud;
+    public bool HasGrowth => GrowthText.Length > 0;
+    public bool HasNotice => HasUnseen || HasCloud || HasGrowth;
 
     private IReadOnlyList<string> _oneDriveRoots = [];
 
@@ -43,6 +48,22 @@ public sealed partial class SpaceViewModel
               "se ven en el Explorador, pero no ocupan espacio en este equipo y no se cuentan."
             : "";
         _oneDriveRoots = CloudFiles.OneDriveRoots();
+    }
+
+    /// <summary>
+    /// Compara con el último análisis de lo mismo («qué ha crecido») y guarda este para la próxima vez.
+    /// Un análisis cancelado está incompleto: ni se compara ni se guarda.
+    /// </summary>
+    private void CompareWithLast(ScanResult r, string target)
+    {
+        GrowthText = "";
+        if (r.Cancelled) return;
+        var now = DateTime.Now;
+        var current = ScanSnapshots.Take(r.Root, target, now);
+        if (ScanSnapshots.Load(target) is { } previous)
+            GrowthText = ScanSnapshots.Describe(ScanSnapshots.Compare(previous, current), now,
+                target.Contains(';') ? null : target);
+        ScanSnapshots.Save(current);
     }
 
     private static string? DescribeSpecial(FsNode n)
