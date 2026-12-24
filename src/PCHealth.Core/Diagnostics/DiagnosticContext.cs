@@ -22,7 +22,8 @@ public sealed record DiagnosticContext(
     /// Sin permisos de administrador, pide al servicio en segundo plano (si está instalado) el SMART que no se pueda leer.
     /// </summary>
     /// <param name="useService">False en el propio servicio, que no debe preguntarse a sí mismo.</param>
-    public static DiagnosticContext Collect(bool useService = true)
+    /// <param name="reuseChromiumInstalls">Ver <see cref="Apps.ChromiumScanner.Scan"/>: al abrir la app no hace falta volver a recorrer el disco.</param>
+    public static DiagnosticContext Collect(bool useService = true, TimeSpan? reuseChromiumInstalls = null)
     {
         var inventoryCollector = new InventoryCollector();
         var inventory = inventoryCollector.Collect();
@@ -38,7 +39,11 @@ public sealed record DiagnosticContext(
             serviceConnected = true;
             MergeSmart(smart, fromService);
         }
-        return new DiagnosticContext(inventory, smart, storage, isAdmin, errors) { ServiceConnected = serviceConnected };
+        return new DiagnosticContext(inventory, smart, storage, isAdmin, errors)
+        {
+            ServiceConnected = serviceConnected,
+            ChromiumScanner = () => Apps.ChromiumScanner.Scan(reuseInstallsFor: reuseChromiumInstalls),
+        };
     }
 
     /// <summary>Completa con lo que ha leído el servicio los discos que no se han podido leer aquí.</summary>
@@ -70,6 +75,7 @@ public sealed record DiagnosticContext(
     public Task<ChromiumScan> GetChromiumScanAsync()
     {
         lock (_chromiumGate)
-            return _chromium ??= Task.Run(ChromiumScanner);
+            // Recorre Archivos de programa y AppData: con prioridad baja, para no ralentizar el arranque del equipo.
+            return _chromium ??= Task.Run(() => Performance.LowPriority.Run(ChromiumScanner));
     }
 }

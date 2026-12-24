@@ -17,6 +17,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _vm;
+        // Minimizada o escondida no se gasta CPU en lo que solo sirve para mirarlo (sensores, procesos).
+        StateChanged += (_, _) => UpdateWindowVisible();
+        IsVisibleChanged += (_, _) => UpdateWindowVisible();
         Closed += (_, _) =>
         {
             _vm.Sensors.Dispose();
@@ -25,6 +28,8 @@ public partial class MainWindow : Window
     }
 
     private TrayNotifier? _tray;
+
+    private void UpdateWindowVisible() => _vm.WindowVisible = IsVisible && WindowState != WindowState.Minimized;
 
     /// <summary>Icono en la bandeja y notificaciones de las tendencias nuevas (no en las capturas).</summary>
     public void EnableTray()

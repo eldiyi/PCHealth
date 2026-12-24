@@ -55,10 +55,11 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 ### Sensores
 - Temperaturas, cargas y ventiladores con LibreHardwareMonitor; gráficas en vivo de los últimos 5 minutos. Con dos gráficas, las tarjetas principales muestran la dedicada.
 - Avisos de temperatura alta, limitación térmica y ventilador parado.
+- Los sensores y la lista de procesos solo se leen con la pestaña delante: con otra pestaña, la ventana minimizada o en la bandeja, la app no gasta CPU en ellos.
 - Controlador PawnIO (firmado, se instala aparte). PCHealth no usa WinRing0; sin controlador oculta los valores que serían inventados.
 - El aviso de PawnIO o de administrador se cierra con su «x» y no vuelve mientras la situación sea la misma; si cambia (por ejemplo, se instala PawnIO pero falta abrir como administrador), sale el aviso nuevo.
 - **«Qué consume ahora»**: memoria y CPU de cada aplicación, sumando todos sus procesos.
-  - Se actualiza cada 2 segundos y se puede ordenar por columna.
+  - Se actualiza cada 2 segundos (5 en modo ligero) y se puede ordenar por columna.
   - La memoria es la privada, como en el Administrador de tareas.
   - Nombra con claridad los procesos de Windows que confunden y explica algunos, como la memoria comprimida o las máquinas virtuales.
   - Se abre desde «Ver qué la consume» en la tarjeta Memoria del Resumen.
@@ -68,9 +69,10 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Versión de Chromium y antigüedad, espacio en disco, RAM ahora, si arranca con Windows y alternativas web.
 - Tabla ordenable por nombre, motor, disco, RAM y arranque.
 - «Buscar actualizaciones» con winget y botón «Actualizar» por aplicación.
+- Al abrir la app se reutiliza la búsqueda de las últimas 24 h si ninguna de las carpetas encontradas ha cambiado (`%LOCALAPPDATA%\PCHealth\chromium-installs.json`); la memoria, los procesos y el arranque se leen siempre en directo. «Volver a analizar» busca de nuevo en todo el disco.
 
 ### Espacio en disco
-- Escaneo paralelo (o lectura directa de la MFT con administrador), árbol de carpetas y treemap con zoom.
+- Escaneo paralelo en SSD y de un solo hilo en discos mecánicos, para que el cabezal no salte de un sitio a otro (o lectura directa de la MFT con administrador); árbol de carpetas y treemap con zoom.
 - Tipos de archivo, archivos grandes por antigüedad, duplicados (tamaño → hash de extremos → xxHash) y «Basura conocida» (28 ubicaciones con nivel de seguridad).
 - Con el modo de acciones: enviar a la Papelera, vaciar cachés, borrar `node_modules`.
 
@@ -91,6 +93,11 @@ discos, memoria, temperaturas, espacio, arranque, aplicaciones, seguridad y copi
 - Servicio de Windows opcional (`PCHealth.Service`): mide a diario aunque no se abra la app y da SMART SATA y arranques sin administrador, por una tubería con nombre de solo lectura.
 - Icono en la bandeja y notificaciones con cada tendencia nueva.
 - Aviso de versión nueva consultando las versiones de GitHub (desactivable con `"checkForUpdates": false` en `%LOCALAPPDATA%\PCHealth\ajustes.json`).
+
+### Consumo de recursos
+- Pensada para equipos modestos: el análisis de la basura conocida y la búsqueda de apps con Chromium corren con prioridad baja de CPU y disco, para no frenar lo que estés haciendo.
+- Recolector de memoria de .NET ajustado para ocupar menos RAM (app, servicio y línea de órdenes).
+- **Modo ligero** automático con 8 GB de memoria o menos, o con Windows en un disco duro mecánico: sensores cada 2 segundos, procesos cada 5 y sin animaciones. Sensores avisa cuando está activo. Se puede forzar con `PCHealth.App.exe --ligero si|no`.
 
 ### Línea de órdenes (`pchealth`)
 `diagnostico [--json]`, `navegadores [--json]`, `espacio C: [--top N] [--profundidad N] [--comparar]`, `basura`, `sensores`,
@@ -165,6 +172,8 @@ Los ejecutables todavía **no están firmados**, así que Windows SmartScreen av
 - Actualizaciones: botón «Desinstalar» en cada programa (también encuentra los de nombre largo, que winget recorta).
 - Sensores: nueva vista «Qué consume ahora», con la memoria y la CPU de cada aplicación; se llega desde la tarjeta Memoria del Resumen.
 - Sensores: el aviso de PawnIO o de administrador se puede cerrar con una «x».
+- Menos consumo: Sensores no lee nada si no está delante o la ventana está minimizada; el arranque gasta en torno a la mitad de CPU al reutilizar la búsqueda de apps con Chromium; los análisis automáticos van con prioridad baja; Espacio en disco usa un solo hilo en discos mecánicos; menos RAM en la app, el servicio y la línea de órdenes.
+- Modo ligero automático para equipos con 8 GB de memoria o menos, o con Windows en un disco mecánico.
 
 ### 0.16.0
 - Pestaña **Actualizaciones** (winget) con «Qué trae» para cada versión nueva.

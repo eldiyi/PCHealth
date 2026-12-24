@@ -17,4 +17,13 @@
     <ProjectReference Include="..\PCHealth.Core\PCHealth.Core.csproj" />
   </ItemGroup>
 
+  <!-- Pensado también para equipos modestos: menos memoria a cambio de pausas de limpieza algo más largas (imperceptibles con
+       el tamaño de esta app). Sin hilo de recolección en segundo plano y devolviendo antes la memoria libre a Windows. -->
+  <PropertyGroup>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
 </Project>

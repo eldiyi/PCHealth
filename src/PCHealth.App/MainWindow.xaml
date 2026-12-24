@@ -927,6 +927,8 @@
                                         <TextBlock Text="{Binding MemorySummary}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,12,0"
                                                    Text="Cada aplicación suma todos sus procesos. La memoria es la privada, la misma que enseña el Administrador de tareas."/>
+                                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,12,0"
+                                                   Text="{Binding LightModeNote}" Visibility="{Binding LightMode, Converter={StaticResource BoolToVis}}"/>
                                     </StackPanel>
                                 </DockPanel>
                                 <DataGrid ItemsSource="{Binding Processes}">

@@ -51,6 +51,19 @@ internal static class Native
         return handle;
     }
 
+    /// <summary>
+    /// Abre \\.\C: sin pedir lectura ni escritura: basta para las consultas de propiedades
+    /// (IOCTL_STORAGE_QUERY_PROPERTY) y no necesita administrador. Null si no se puede abrir.
+    /// </summary>
+    public static SafeFileHandle? TryOpenVolume(char letter)
+    {
+        var handle = CreateFileW($@"\\.\{letter}:", 0u,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (!handle.IsInvalid) return handle;
+        handle.Dispose();
+        return null;
+    }
+
     /// <summary>Envía una IOCTL usando el mismo buffer como entrada y salida.</summary>
     public static bool TryIoctl(SafeFileHandle h, uint code, byte[] buffer, out int win32Error)
         => TryIoctl(h, code, buffer, buffer, out win32Error);

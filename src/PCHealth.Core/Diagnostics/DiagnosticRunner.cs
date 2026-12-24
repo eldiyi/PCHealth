@@ -107,7 +107,9 @@ public sealed class DiagnosticRunner(IReadOnlyList<IHealthCheck> checks, TimeSpa
         try
         {
             // Task.Run: una comprobación síncrona y lenta no debe bloquear a las demás.
-            var work = Task.Run(() => check.RunAsync(ctx, timeout.Token), timeout.Token);
+            var work = Task.Run(() => check.RunsInBackground
+                ? Performance.LowPriority.Run(() => check.RunAsync(ctx, timeout.Token))
+                : check.RunAsync(ctx, timeout.Token), timeout.Token);
             // Si la comprobación ignora el token, no la esperamos más allá del límite.
             var finished = await Task.WhenAny(work, Task.Delay(Timeout.InfiniteTimeSpan, timeout.Token));
             if (finished != work)

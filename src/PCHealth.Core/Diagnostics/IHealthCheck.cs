@@ -20,6 +20,12 @@ public interface IHealthCheck
     /// <summary>Tiempo límite propio; null = el del runner.</summary>
     TimeSpan? Timeout => null;
 
+    /// <summary>
+    /// Recorre muchas carpetas: se ejecuta con prioridad baja de CPU y de disco
+    /// (<see cref="Performance.LowPriority"/>) para no ralentizar el equipo mientras se usa.
+    /// </summary>
+    bool RunsInBackground => false;
+
     Task<IReadOnlyList<Finding>> RunAsync(DiagnosticContext ctx, CancellationToken ct);
 }
 

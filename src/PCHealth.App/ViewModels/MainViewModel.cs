@@ -73,6 +73,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private int _selectedTab;
 
+    /// <summary>La ventana se ve (no está minimizada ni escondida en la bandeja).</summary>
+    [ObservableProperty] private bool _windowVisible = true;
+
+    partial void OnWindowVisibleChanged(bool value) => Sensors.SetVisible(value && SelectedTab == SensorsTab);
+
     /// <summary>Desde la tarjeta Memoria del Resumen: qué aplicaciones la están gastando.</summary>
     [RelayCommand]
     private void ShowMemoryUsage()
@@ -120,6 +125,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Los sensores empiezan a leerse la primera vez que se abre su pestaña.</summary>
     partial void OnSelectedTabChanged(int value)
     {
+        Sensors.SetVisible(WindowVisible && value == SensorsTab);
         if (value == SensorsTab) _ = Sensors.StartAsync();
         // Buscar no instala nada: la primera vez que se abre la pestaña se pregunta a winget sin esperar a que se pulse.
         if (value == UpdatesTab && !Updates.HasChecked && Updates.CheckCommand.CanExecute(null)) Updates.CheckCommand.Execute(null);
@@ -130,6 +136,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isLoading;
 
     private bool CanRefresh() => !IsLoading;
+    private bool _firstLoad = true;
 
     /// <summary>
     /// Recoge los datos del equipo una sola vez y alimenta con ellos la pestaña Salud
@@ -144,7 +151,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // WMI y SMART pueden tardar un poco: fuera del hilo de la interfaz.
             Chromium.BeginLoading();
-            var ctx = await Task.Run(() => DiagnosticContext.Collect());
+            // Al abrir, la lista de apps con Chromium de las últimas 24 h vale si sus carpetas no han cambiado;
+            // «Volver a analizar» siempre busca de nuevo.
+            var reuse = _firstLoad ? TimeSpan.FromHours(24) : (TimeSpan?)null;
+            _firstLoad = false;
+            var ctx = await Task.Run(() => DiagnosticContext.Collect(reuseChromiumInstalls: reuse));
             Overview.ServiceStatus = ServiceText(ctx, await Task.Run(ServiceInstallation.Query));
             Health.Load(ctx);
 

@@ -59,7 +59,7 @@ public sealed class ScoreBar : FrameworkElement
     private void AnimateTo(double value)
     {
         value = Math.Clamp(value, 0, 100);
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!SystemParameters.ClientAreaAnimation || !App.Light.Animations)
         {
             BeginAnimation(ShownProperty, null);
             SetValue(ShownProperty, value);

@@ -5,6 +5,9 @@ namespace PCHealth.App;
 
 public partial class App : Application
 {
+    /// <summary>Se decide al arrancar, antes de crear la ventana.</summary>
+    public static PCHealth.Core.Performance.LightMode Light { get; private set; } = PCHealth.Core.Performance.LightMode.Off;
+
     /// <summary>
     /// Argumentos opcionales (para desarrollo y documentación):
     ///   --captura archivo.png   guarda una imagen de la ventana y se cierra
@@ -13,6 +16,7 @@ public partial class App : Application
     ///   --subpestana archivos|duplicados|basura   abre esa subpestaña de Espacio y la ejecuta
     ///   --tema claro|oscuro|sistema   fuerza el tema (por defecto, el de Windows)
     ///   --informe ruta.html|ruta.md   guarda el informe al terminar el análisis
+    ///   --ligero si|no          fuerza el modo ligero (por defecto, según la memoria y el disco del equipo)
     /// </summary>
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -38,6 +42,13 @@ public partial class App : Application
             "oscuro" or "dark" => Theme.AppTheme.Dark,
             _ => Theme.AppTheme.System,
         });
+
+        Light = Arg("--ligero")?.ToLowerInvariant() switch
+        {
+            "si" or "sí" => new PCHealth.Core.Performance.LightMode(true, "se ha pedido al abrir la aplicación"),
+            "no" => PCHealth.Core.Performance.LightMode.Off,
+            _ => PCHealth.Core.Performance.LightMode.Detect(),
+        };
 
         var window = new MainWindow();
         MainWindow = window;
