@@ -23,6 +23,39 @@ Algunas pruebas necesitan activar el **Modo de acciones** (casilla arriba a la d
 
 ---
 
+## Fase 5: más cómoda
+
+### Bienvenida del primer arranque
+- [ ] Para verla sin perder tus ajustes, abre la app con otro archivo de ajustes:
+
+```powershell
+$env:PCHEALTH_SETTINGS = "$env:TEMP\pchealth-prueba.json"; .\src\PCHealth.App\bin\Debug\net10.0-windows\PCHealth.App.exe
+```
+
+  - Arriba del **Resumen** aparece «Te damos la bienvenida a PCHealth» con tres frases y «Entendido».
+  - Esa ventana de PowerShell sigue usando los ajustes de prueba: ciérrala al acabar.
+- [ ] Pulsa «Entendido»: la tarjeta desaparece.
+- [ ] Cierra la app y ábrela otra vez con la misma orden: la tarjeta ya no sale.
+
+### Estado en pocas frases
+- [ ] En **Resumen**, bajo la barra de la nota, una o dos frases dicen cómo está el equipo y cuántas cosas lo mejorarían.
+  - Si alguna tarjeta está en naranja o rojo, la frase la nombra («Conviene mirar…»).
+- [ ] «Revisar de nuevo» (bajo los avisos) repite el diagnóstico y la nota se actualiza.
+
+### Bandeja
+- [ ] En el menú del icono de la bandeja, bajo la puntuación, sale «Disco más caliente: N °C».
+  - Coincide con la tarjeta Temperatura del Resumen. Si el equipo no da temperatura, la línea no sale.
+
+### Qué ha crecido
+- [ ] En **Espacio en disco**, analiza una carpeta (por ejemplo, Descargas).
+  - La primera vez no sale nada nuevo.
+- [ ] Copia dentro un archivo grande (más de 300 MB) y vuelve a pulsar «Analizar».
+  - Sale una franja «Desde el último análisis (hoy) hay … más ocupados. Lo que más ha crecido: …» con la carpeta donde lo copiaste.
+- [ ] Borra el archivo y analiza otra vez: dice que hay … menos ocupados.
+- [ ] Analizar otra carpeta o unidad no mezcla los datos: cada una se compara con su propio análisis anterior.
+
+---
+
 ## Fase 4: comodidad
 
 ### Prueba de memoria RAM

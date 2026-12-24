@@ -74,6 +74,9 @@ public sealed partial class OverviewViewModel : ObservableObject
     public ObservableCollection<ActionRow> Actions { get; } = [];
 
     [ObservableProperty] private bool _hasData;
+    [ObservableProperty] private string _headline = "";
+    /// <summary>Temperatura del disco más caliente, para el menú de la bandeja (null si no hay lectura).</summary>
+    public string? Temperature { get; private set; }
     [ObservableProperty] private bool _hasActions;
     [ObservableProperty] private bool _hidePrivate;
     [ObservableProperty] private string _exportStatus = "";
@@ -81,7 +84,25 @@ public sealed partial class OverviewViewModel : ObservableObject
     private DiagnosticContext? _ctx;
     private DiagnosticReport? _report;
 
-    public OverviewViewModel() => ShowPlaceholders();
+    public OverviewViewModel()
+    {
+        ShowPlaceholders();
+        ShowWelcome = !AppSettings.Load().WelcomeSeen;
+    }
+
+    /// <summary>Bienvenida del primer arranque: qué hace PCHealth y que no toca nada sin preguntar.</summary>
+    [ObservableProperty] private bool _showWelcome;
+
+    [RelayCommand]
+    private void DismissWelcome()
+    {
+        ShowWelcome = false;
+        try { (AppSettings.Load() with { WelcomeSeen = true }).Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sin poder guardar, la bienvenida volverá a salir la próxima vez; no es grave.
+        }
+    }
 
     /// <summary>Tarjetas vacías mientras se analiza (estado «esqueleto»).</summary>
     private void ShowPlaceholders()
@@ -122,6 +143,9 @@ public sealed partial class OverviewViewModel : ObservableObject
         foreach (var c in overview.Cards)
             Cards.Add(new StatusCardRow(IconOf(c.Key), c.Title, c.Value, c.Detail, Overview.LevelText(c.Level),
                 Palette.Brush(Palette.ForLevel(c.Level)), c.Key == "memory" ? "Ver qué la consume" : null));
+
+        Headline = Overview.Headline(overview, report.Findings);
+        Temperature = overview.Cards.FirstOrDefault(c => c.Key == "temperature" && c.Level != PCHealth.Core.Models.HealthLevel.Unknown)?.Value;
 
         Actions.Clear();
         var n = 1;

@@ -44,12 +44,14 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Lo esencial en el menú de la bandeja: la nota del último diagnóstico y el espacio libre del disco de Windows.</summary>
+    /// <summary>Lo esencial en el menú de la bandeja: la nota y la temperatura del último diagnóstico y el espacio libre del disco de Windows.</summary>
     private IReadOnlyList<string> TraySummary()
     {
         var lines = new List<string>();
         if (_vm.Diagnostics.Score is var score and > 0)
             lines.Add($"Puntuación: {score} de 100");
+        if (_vm.Overview.Temperature is { } temperature)
+            lines.Add($"Disco más caliente: {temperature}");
         try
         {
             var system = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");

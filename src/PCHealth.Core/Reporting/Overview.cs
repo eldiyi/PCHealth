@@ -28,6 +28,43 @@ public sealed record Overview(IReadOnlyList<StatusCard> Cards, IReadOnlyList<Fin
     }
 
     /// <summary>
+    /// El estado del equipo en una o dos frases, para quien no quiere leer más: lo urgente si lo hay,
+    /// qué está bien o qué conviene mirar, y cuántas cosas lo mejorarían.
+    /// </summary>
+    public static string Headline(Overview overview, IEnumerable<Finding> findings)
+    {
+        var parts = new List<string>();
+        var critical = findings.Where(f => f.Severity == Severity.Critical).ToList();
+        var good = overview.Cards.Where(c => c.Level == HealthLevel.Good).Select(c => c.Title.ToLowerInvariant()).ToList();
+        var watch = overview.Cards.Where(c => c.Level is HealthLevel.Bad or HealthLevel.Caution)
+            .OrderByDescending(c => c.Level).Select(c => c.Title.ToLowerInvariant()).ToList();
+
+        if (critical.Count == 1)
+            parts.Add($"Hay algo urgente: «{critical[0].Title}».");
+        else if (critical.Count > 1)
+            parts.Add($"Hay {critical.Count} cosas urgentes; la primera: «{critical[0].Title}».");
+        if (watch.Count > 0)
+            parts.Add($"Conviene mirar {Join(watch)}" + (good.Count > 0 ? "; lo demás está bien." : "."));
+        else if (critical.Count == 0 && good.Count > 0)
+            parts.Add(good.Count == overview.Cards.Count
+                ? $"Tu equipo está bien en lo importante: {Join(good)} sin problemas."
+                : $"No se ve nada preocupante: {Join(good)} sin problemas.");
+
+        var more = overview.TopActions.Count(f => f.Severity < Severity.Critical);
+        if (critical.Count == 0)
+            parts.Add(more switch
+            {
+                0 => "No hace falta hacer nada.",
+                1 => "Abajo tienes una cosa que lo mejoraría.",
+                _ => $"Abajo tienes las {more} cosas que más lo mejorarían.",
+            });
+        return string.Join(" ", parts);
+    }
+
+    private static string Join(IReadOnlyList<string> items) =>
+        items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " y " + items[^1];
+
+    /// <summary>
     /// Lo más importante primero: por gravedad y, a igual gravedad, por lo que se gana
     /// (segundos de arranque, memoria, disco). La información pura no es una «cosa que hacer».
     /// </summary>
